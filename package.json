@@ -1,19 +1,19 @@
 {
-  "name": "fossflow-monorepo",
+  "name": "draftcube-monorepo",
   "version": "1.0.0",
   "private": true,
   "license": "MIT",
-  "description": "Monorepo for FossFLOW diagram editor and library",
+  "description": "Monorepo for Draftcube diagram editor and library",
   "workspaces": [
     "packages/*"
   ],
   "scripts": {
-    "dev": "npm run start --workspace=packages/fossflow-app",
+    "dev": "npm run start --workspace=packages/draftcube-app",
     "build": "npm run build:core && npm run build:app && npm run build:mcp && npm run build:server",
-    "build:core": "npm run build --workspace=packages/fossflow-core",
-    "build:app": "npm run build --workspace=packages/fossflow-app",
-    "build:server": "npm run build --workspace=packages/fossflow-server",
-    "build:mcp": "npm run build --workspace=packages/fossflow-mcp",
+    "build:core": "npm run build --workspace=packages/draftcube-core",
+    "build:app": "npm run build --workspace=packages/draftcube-app",
+    "build:server": "npm run build --workspace=packages/draftcube-server",
+    "build:mcp": "npm run build --workspace=packages/draftcube-mcp",
     "test": "npm run test --workspaces --if-present",
     "test:coverage": "npm run test:coverage --workspaces --if-present",
     "test:e2e": "playwright test",
@@ -26,7 +26,7 @@
     "typecheck": "npm run build:core && npm run build:mcp && npm run typecheck --workspaces --if-present",
     "lint": "biome check .",
     "clean": "npm run clean --workspaces --if-present && rm -rf node_modules",
-    "docker:build": "docker build -t fossflow:local .",
+    "docker:build": "docker build -t draftcube:local .",
     "docker:run": "docker compose -f compose.dev.yml up"
   },
   "devDependencies": {

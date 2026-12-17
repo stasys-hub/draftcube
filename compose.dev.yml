@@ -1,5 +1,5 @@
 services:
-  fossflow:
+  draftcube:
     build:
       context: .
       dockerfile: Dockerfile

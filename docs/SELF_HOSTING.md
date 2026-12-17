@@ -1,6 +1,6 @@
-# Self-Hosting FossFLOW
+# Self-Hosting Draftcube
 
-FossFLOW ships as a single non-root Node 22 container that serves the built web application, validated REST API, WebSocket live sync, and Streamable HTTP MCP endpoint on one port (`3000` by default).
+Draftcube ships as a single non-root Node 22 container that serves the built web application, validated REST API, WebSocket live sync, and Streamable HTTP MCP endpoint on one port (`3000` by default).
 
 ## Quickstart with Docker Compose
 
@@ -23,7 +23,7 @@ curl http://127.0.0.1:3000/healthz
 curl http://127.0.0.1:3000/readyz
 ```
 
-Open `http://127.0.0.1:3000` in your browser. Diagrams and custom icon assets are persisted in the `fossflow_data` named Docker volume mounted at `/data`.
+Open `http://127.0.0.1:3000` in your browser. Diagrams and custom icon assets are persisted in the `draftcube_data` named Docker volume mounted at `/data`.
 
 For local development with a host-mounted `./data` folder, use `compose.dev.yml`:
 
@@ -38,16 +38,16 @@ docker compose -f compose.dev.yml up --build
 | `PORT` | `3000` | TCP port the server listens on. |
 | `HOST` | `0.0.0.0` | Network interface to bind. |
 | `DATA_DIR` | `./data` (`/data` in Docker) | Directory where `diagrams/`, `icons/`, and optional `packs/` JSON files are stored. |
-| `STATIC_DIR` | unset (`/app/public` in Docker) | Optional path to the built `packages/fossflow-app/build` SPA directory. |
+| `STATIC_DIR` | unset (`/app/public` in Docker) | Optional path to the built `packages/draftcube-app/build` SPA directory. |
 | `AUTH_TOKEN` | unset | Optional Bearer token protecting `/api/*`, `/mcp`, and `/ws/diagrams/*`. |
 | `CORS_ORIGINS` | unset | Comma-separated list of allowed CORS origins, or `*`. |
 | `MAX_BODY_BYTES` | `5242880` | Maximum HTTP request payload size in bytes (5 MiB default). Requests exceeding this limit receive `413 Payload Too Large`. |
-| `BASE_PATH` | unset | Optional URL prefix when serving behind a subpath (for example `/fossflow`). |
+| `BASE_PATH` | unset | Optional URL prefix when serving behind a subpath (for example `/draftcube`). |
 | `LOG_LEVEL` | `info` | Structured JSON log level: `debug`, `info`, `warn`, `error`, or `silent`. |
 
 ## Enabling Bearer Token Authentication
 
-Set `AUTH_TOKEN` before exposing FossFLOW on a shared network or the public internet:
+Set `AUTH_TOKEN` before exposing Draftcube on a shared network or the public internet:
 
 ```bash
 openssl rand -hex 32
@@ -67,7 +67,7 @@ When `AUTH_TOKEN` is set:
 
 ## Reverse Proxies
 
-Terminate TLS at a reverse proxy in front of FossFLOW and forward WebSocket upgrades on `/ws/diagrams/*`.
+Terminate TLS at a reverse proxy in front of Draftcube and forward WebSocket upgrades on `/ws/diagrams/*`.
 
 ### Caddy
 
@@ -81,15 +81,15 @@ Caddy forwards WebSocket `Upgrade` headers automatically.
 
 ### Traefik (Docker Labels)
 
-Add labels to the `fossflow` service in `compose.yml`:
+Add labels to the `draftcube` service in `compose.yml`:
 
 ```yaml
 labels:
   - "traefik.enable=true"
-  - "traefik.http.routers.fossflow.rule=Host(`diagrams.example.com`)"
-  - "traefik.http.routers.fossflow.entrypoints=websecure"
-  - "traefik.http.routers.fossflow.tls.certresolver=letsencrypt"
-  - "traefik.http.services.fossflow.loadbalancer.server.port=3000"
+  - "traefik.http.routers.draftcube.rule=Host(`diagrams.example.com`)"
+  - "traefik.http.routers.draftcube.entrypoints=websecure"
+  - "traefik.http.routers.draftcube.tls.certresolver=letsencrypt"
+  - "traefik.http.services.draftcube.loadbalancer.server.port=3000"
 ```
 
 ### Nginx
@@ -118,11 +118,11 @@ server {
 
 ## Optional Icon Packs (`INSTALL_ICON_PACKS`)
 
-By default, FossFLOW ships with 18 built-in MIT isometric core icons and zero third-party icon bundles. You can install optional curated packs (`cloud-native-isometric`, `simple-icons-infra`, `open-tech-logos`) at runtime from **Icons & Assets → Packs**, via CLI, or baked into your Docker image at build time:
+By default, Draftcube ships with 18 built-in MIT isometric core icons and zero third-party icon bundles. You can install optional curated packs (`cloud-native-isometric`, `simple-icons-infra`, `open-tech-logos`) at runtime from **Icons & Assets → Packs**, via CLI, or baked into your Docker image at build time:
 
 ```bash
 # Pre-install into a Docker image build
-docker build --build-arg INSTALL_ICON_PACKS="cloud-native-isometric,simple-icons-infra" -t fossflow:local .
+docker build --build-arg INSTALL_ICON_PACKS="cloud-native-isometric,simple-icons-infra" -t draftcube:local .
 
 # Or install locally into DATA_DIR/packs/
 DATA_DIR=./data npm run icons:install -- cloud-native-isometric simple-icons-infra open-tech-logos
@@ -138,9 +138,9 @@ Back up the named Docker volume with a one-off archive command:
 
 ```bash
 docker run --rm \
-  -v fossflow_data:/data:ro \
+  -v draftcube_data:/data:ro \
   -v "$(pwd)":/backup \
-  alpine tar czf "/backup/fossflow-backup-$(date +%Y%m%d).tar.gz" -C /data .
+  alpine tar czf "/backup/draftcube-backup-$(date +%Y%m%d).tar.gz" -C /data .
 ```
 
 To restore from an archive:
@@ -148,9 +148,9 @@ To restore from an archive:
 ```bash
 docker compose down
 docker run --rm \
-  -v fossflow_data:/data \
+  -v draftcube_data:/data \
   -v "$(pwd)":/backup \
-  alpine sh -c "rm -rf /data/* && tar xzf /backup/fossflow-backup-YYYYMMDD.tar.gz -C /data"
+  alpine sh -c "rm -rf /data/* && tar xzf /backup/draftcube-backup-YYYYMMDD.tar.gz -C /data"
 docker compose up -d
 ```
 

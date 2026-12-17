@@ -1,4 +1,4 @@
-# Contributing to FossFLOW
+# Contributing to Draftcube
 
 Thanks for your interest in contributing! This guide covers the local setup, project layout, and workflow. The binding engineering rules live in [AGENTS.md](./AGENTS.md). Please read them before opening a pull request.
 
@@ -17,8 +17,8 @@ Be respectful, collaborative, patient, and welcoming. Harassment or discriminati
 ### Quick Start
 
 ```bash
-git clone https://github.com/YOUR_USERNAME/FossFLOW.git
-cd FossFLOW
+git clone https://github.com/YOUR_USERNAME/draftcube.git
+cd Draftcube
 npm install
 npm run build:core
 npm run dev
@@ -48,10 +48,10 @@ The repository ships VS Code settings for the [Biome extension](https://marketpl
 
 | Package | Name | Responsibility |
 | --- | --- | --- |
-| [`packages/fossflow-core`](./packages/fossflow-core) | `@fossflow/core` | Headless v2 diagram schema, immutable commands, A* pathfinder, layout engine, built-in icons, and SVG exporter |
-| [`packages/fossflow-app`](./packages/fossflow-app) | `fossflow-app` | Isometric diagramming web studio (React, Tailwind CSS v4, Radix UI, Zustand, Rsbuild) |
-| [`packages/fossflow-server`](./packages/fossflow-server) | `@fossflow/server` | Self-hostable Hono API, static SPA host, WebSocket live sync, and Streamable HTTP `/mcp` mount |
-| [`packages/fossflow-mcp`](./packages/fossflow-mcp) | `@fossflow/mcp` | Native MCP server (`stdio` CLI and Streamable HTTP handler) |
+| [`packages/draftcube-core`](./packages/draftcube-core) | `@draftcube/core` | Headless v2 diagram schema, immutable commands, A* pathfinder, layout engine, built-in icons, and SVG exporter |
+| [`packages/draftcube-app`](./packages/draftcube-app) | `draftcube-app` | Isometric diagramming web studio (React, Tailwind CSS v4, Radix UI, Zustand, Rsbuild) |
+| [`packages/draftcube-server`](./packages/draftcube-server) | `@draftcube/server` | Self-hostable Hono API, static SPA host, WebSocket live sync, and Streamable HTTP `/mcp` mount |
+| [`packages/draftcube-mcp`](./packages/draftcube-mcp) | `@draftcube/mcp` | Native MCP server (`stdio` CLI and Streamable HTTP handler) |
 
 Further reading:
 

@@ -16,7 +16,7 @@
       "!**/playwright-report",
       "!**/test-results",
       "!**/__snapshots__",
-      "!packages/fossflow-app/public",
+      "!packages/draftcube-app/public",
       "!external_icons",
       "!diagram-*.json",
       "!package-lock.json",

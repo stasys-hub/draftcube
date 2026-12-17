@@ -29,7 +29,7 @@ function attachErrorCollectors(page: Page): ErrorCollectors {
   return { pageErrors, consoleErrors };
 }
 
-test.describe('FossFLOW canvas UX regressions', () => {
+test.describe('Draftcube canvas UX regressions', () => {
   test('loads Microservices Platform starter template and wraps multi-selection in a zone', async ({
     page
   }) => {
@@ -346,7 +346,7 @@ test.describe('FossFLOW canvas UX regressions', () => {
     await expect(canvas.locator('[data-grid-vignette="true"]')).toBeAttached();
     await expect(canvas.locator('[data-canvas-grid="true"]')).toHaveAttribute(
       'mask',
-      'url(#fossflow-grid-vignette-mask)'
+      'url(#draftcube-grid-vignette-mask)'
     );
 
     // Select connector and slide its label along the path.

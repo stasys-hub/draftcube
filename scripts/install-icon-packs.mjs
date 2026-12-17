@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * Optional CLI installer for FossFLOW curated icon packs (ADR-0006).
+ * Optional CLI installer for Draftcube curated icon packs (ADR-0006).
  *
  * Usage:
  *   node scripts/install-icon-packs.mjs [--data-dir ./data] <pack-id> [...]
@@ -12,7 +12,7 @@ import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const ROOT_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const SERVER_DIST_ENTRY = path.join(ROOT_DIR, 'packages', 'fossflow-server', 'dist', 'index.js');
+const SERVER_DIST_ENTRY = path.join(ROOT_DIR, 'packages', 'draftcube-server', 'dist', 'index.js');
 
 function printHelp(curatedPacks) {
   console.log('Usage: node scripts/install-icon-packs.mjs [--data-dir <path>] <pack-id...>');
@@ -85,7 +85,7 @@ function parseArgs(argv, env) {
 async function main() {
   if (!fs.existsSync(SERVER_DIST_ENTRY)) {
     console.error(
-      'Missing packages/fossflow-server/dist/index.js. Run "npm run build --workspace=packages/fossflow-server" first.'
+      'Missing packages/draftcube-server/dist/index.js. Run "npm run build --workspace=packages/draftcube-server" first.'
     );
     process.exit(1);
   }

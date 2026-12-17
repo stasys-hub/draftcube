@@ -33,21 +33,21 @@ jobs:
           platforms: linux/amd64
           push: false
           load: true
-          tags: fossflow:ci-smoke
+          tags: draftcube:ci-smoke
           cache-from: type=gha
           cache-to: type=gha,mode=max
 
       - name: Smoke test Docker container
         run: |
           set -euo pipefail
-          docker volume create fossflow-smoke-data >/dev/null
+          docker volume create draftcube-smoke-data >/dev/null
           docker run -d \
-            --name fossflow-smoke \
+            --name draftcube-smoke \
             -p 127.0.0.1:3000:3000 \
-            -v fossflow-smoke-data:/data \
-            fossflow:ci-smoke
+            -v draftcube-smoke-data:/data \
+            draftcube:ci-smoke
 
-          uid="$(docker exec fossflow-smoke id -u)"
+          uid="$(docker exec draftcube-smoke id -u)"
           echo "Container UID: $uid"
           if [ "$uid" -eq 0 ]; then
             echo "ERROR: Container must run as non-root (got uid=0)"
@@ -67,7 +67,7 @@ jobs:
 
           if [ "$ready" -ne 1 ]; then
             echo "ERROR: Timed out waiting for /healthz and /readyz to return HTTP 200"
-            docker logs fossflow-smoke || true
+            docker logs draftcube-smoke || true
             exit 1
           fi
 
@@ -75,12 +75,12 @@ jobs:
           echo "GET / -> HTTP $spa_code"
           if [ "$spa_code" != "200" ]; then
             echo "ERROR: Expected SPA / to return HTTP 200, got $spa_code"
-            docker logs fossflow-smoke || true
+            docker logs draftcube-smoke || true
             exit 1
           fi
 
       - name: Clean up smoke test container
         if: always()
         run: |
-          docker rm -f fossflow-smoke >/dev/null 2>&1 || true
-          docker volume rm -f fossflow-smoke-data >/dev/null 2>&1 || true
+          docker rm -f draftcube-smoke >/dev/null 2>&1 || true
+          docker volume rm -f draftcube-smoke-data >/dev/null 2>&1 || true
