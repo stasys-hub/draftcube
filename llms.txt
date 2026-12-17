@@ -1,6 +1,6 @@
 # Draftcube
 
-> Self-hostable, AI-native 2.5D isometric architecture diagramming studio with a headless TypeScript v2 core, deterministic Compose/Podman/Kubernetes importers, native MCP server (19 tools, 4 resources, 2 prompts), and live WebSocket canvas sync.
+> Self-hostable, AI-native 2.5D isometric architecture diagram editor with a headless TypeScript v2 core, deterministic Compose/Podman/Kubernetes importers, native MCP server (19 tools, 4 resources, 2 prompts), and live WebSocket canvas sync.
 
 ## Documentation
 
@@ -35,4 +35,4 @@
 
 - [packages/draftcube-core/src/index.ts](./packages/draftcube-core/src/index.ts): Headless core public exports (commands, geometry, A* pathfinder, SVG exporter, templates, validation).
 - [packages/draftcube-server/src/app.ts](./packages/draftcube-server/src/app.ts): Hono HTTP API, static SPA server, Bearer auth, WebSocket live sync rooms, and `/mcp` mount.
-- [packages/draftcube-app/package.json](./packages/draftcube-app/package.json): Browser studio SPA built with React, Tailwind CSS v4, Radix UI, Lucide, and Zustand.
+- [packages/draftcube-app/package.json](./packages/draftcube-app/package.json): Browser editor SPA built with React, Tailwind CSS v4, Radix UI, Lucide, and Zustand.

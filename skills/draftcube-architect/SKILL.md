@@ -22,7 +22,7 @@ Follow this sequence whenever creating or modifying a diagram:
    - Give every zone at least **1 tile of padding** around its interior nodes (for example, if nodes sit at `x: 1..3, y: 1..5`, size the zone `from: { x: 0, y: 0 }, to: { x: 4, y: 6 }`) and leave a 1–2 tile gap between adjacent zones.
 
 3. **Author elements atomically**
-   - Prefer `batch_commands` when creating or updating multiple zones, nodes, connectors, and text boxes together. All commands execute atomically in a single revision and broadcast live to open browser studio sessions over WebSocket.
+   - Prefer `batch_commands` when creating or updating multiple zones, nodes, connectors, and text boxes together. All commands execute atomically in a single revision and broadcast live to open browser editor sessions over WebSocket.
    - For incremental edits, use `upsert_zone`, `upsert_node` (with explicit `tile`, semantic `zoneId`, or `relativeTo: { nodeId, direction, gap }`, plus optional `iconScale`), `connect_nodes` (supports optional `waypoints`, `labelPosition`, and `animated: true` for data-flow highlights), and `upsert_textbox`.
 
 4. **Refine layout when needed**

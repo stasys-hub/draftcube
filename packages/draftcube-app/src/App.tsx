@@ -17,7 +17,7 @@ import { cn } from '@/lib/cn';
 import { useEditorStore } from '@/store/editorStore';
 
 /**
- * Root Draftcube studio workspace combining the full-bleed isometric canvas
+ * Root Draftcube editor workspace combining the full-bleed isometric canvas
  * with the floating collapsible left sidebar, multi-view tabs, contextual inspector,
  * multi-select bar, and tool dock.
  */

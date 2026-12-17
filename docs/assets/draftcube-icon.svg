@@ -1,0 +1,74 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" width="128" height="128" role="img" aria-label="Draftcube App Icon">
+  <title>Draftcube App Icon</title>
+  <defs>
+    <linearGradient id="dc-icon-bg" x1="12" y1="8" x2="116" y2="120" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#1E1E24" />
+      <stop offset="100%" stop-color="#141416" />
+    </linearGradient>
+    <linearGradient id="dc-icon-border" x1="10" y1="10" x2="118" y2="118" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#A799FF" stop-opacity="0.34" />
+      <stop offset="50%" stop-color="#7C6CF6" stop-opacity="0.16" />
+      <stop offset="100%" stop-color="#FFFFFF" stop-opacity="0.08" />
+    </linearGradient>
+    <radialGradient id="dc-icon-glow" cx="50%" cy="46%" r="48%">
+      <stop offset="0%" stop-color="#7C6CF6" stop-opacity="0.22" />
+      <stop offset="100%" stop-color="#141416" stop-opacity="0" />
+    </radialGradient>
+    <linearGradient id="dc-icon-left" x1="25.89" y1="42.00" x2="64.00" y2="108.00" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#5544D6" />
+      <stop offset="55%" stop-color="#6D5CE7" />
+      <stop offset="100%" stop-color="#7C6CF6" />
+    </linearGradient>
+    <linearGradient id="dc-icon-top" x1="25.89" y1="39.80" x2="102.11" y2="78.08" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#7C6CF6" />
+      <stop offset="30%" stop-color="#B8ADFF" />
+      <stop offset="48%" stop-color="#D6CFFF" />
+      <stop offset="76%" stop-color="#A799FF" />
+      <stop offset="100%" stop-color="#8B7CF8" />
+    </linearGradient>
+    <linearGradient id="dc-icon-bot" x1="64.00" y1="108.00" x2="93.92" y2="81.60" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#6D5CE7" stop-opacity="0.96" />
+      <stop offset="45%" stop-color="#8B7CF8" stop-opacity="0.62" />
+      <stop offset="100%" stop-color="#A799FF" stop-opacity="0" />
+    </linearGradient>
+    <linearGradient id="dc-icon-fr" x1="64.00" y1="64.00" x2="64.00" y2="108.00" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#B8ADFF" stop-opacity="0.95" />
+      <stop offset="55%" stop-color="#9787FC" stop-opacity="0.72" />
+      <stop offset="100%" stop-color="#6D5CE7" stop-opacity="0" />
+    </linearGradient>
+    <linearGradient id="dc-icon-il" x1="38.92" y1="55.20" x2="57.84" y2="87.76" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#4A3AC4" />
+      <stop offset="100%" stop-color="#6655E0" />
+    </linearGradient>
+    <linearGradient id="dc-icon-iu" x1="50.36" y1="39.80" x2="87.32" y2="66.20" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#8E80FA" />
+      <stop offset="55%" stop-color="#C4BAFF" />
+      <stop offset="100%" stop-color="#A799FF" />
+    </linearGradient>
+    <linearGradient id="dc-icon-is" x1="77.20" y1="51.68" x2="86.00" y2="66.20" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#EDE9FE" stop-opacity="0.38" />
+      <stop offset="45%" stop-color="#A799FF" stop-opacity="0.22" />
+      <stop offset="100%" stop-color="#7C6CF6" stop-opacity="0.18" />
+    </linearGradient>
+    <linearGradient id="dc-icon-ilo" x1="68.40" y1="86.88" x2="89.52" y2="71.04" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#6D5CE7" />
+      <stop offset="52%" stop-color="#8E80FA" />
+      <stop offset="100%" stop-color="#B8ADFF" />
+    </linearGradient>
+  </defs>
+  <rect x="4" y="4" width="120" height="120" rx="28" fill="url(#dc-icon-bg)" stroke="url(#dc-icon-border)" stroke-width="1.5" />
+  <rect x="4" y="4" width="120" height="120" rx="28" fill="url(#dc-icon-glow)" />
+  <g>
+    <path d="M 39.61,58.50 L 39.61,75.44 Q 39.61,78.08 41.90,79.40 L 56.57,87.87 L 56.57,79.29 L 47.04,73.79 L 47.04,62.79 Z" fill="url(#dc-icon-il)" />
+    <path d="M 52.00,76.65 L 56.57,79.29 L 56.57,87.87 L 52.00,85.23 Z" fill="#392BA6" fill-opacity="0.62" />
+    <path d="M 47.04,45.63 L 51.62,42.99 L 59.05,47.28 L 54.47,49.92 Z" fill="#4C3CC4" />
+    <path d="M 51.62,42.99 L 58.47,39.03 A 11.05,11.05 0 0,1 69.53,39.03 L 80.77,45.52 A 15.24,15.24 0 0,1 88.39,58.72 L 88.39,62.46 L 80.96,66.75 L 80.96,58.72 A 7.81,7.81 0 0,0 77.05,51.96 L 65.81,45.47 A 3.62,3.62 0 0,0 62.19,45.47 L 59.05,47.28 Z" fill="url(#dc-icon-iu)" />
+    <path d="M 80.77,45.52 A 15.24,15.24 0 0,1 88.39,58.72 L 88.39,62.46 L 80.96,66.75 L 80.96,58.72 A 7.81,7.81 0 0,0 77.05,51.96 Z" fill="url(#dc-icon-is)" />
+    <path d="M 71.43,79.29 L 88.39,69.50 A 15.24,15.24 0 0,1 80.77,82.48 L 71.43,87.87 Z" fill="url(#dc-icon-ilo)" />
+    <path d="M 71.43,79.29 L 76.38,76.43 L 76.38,85.01 L 71.43,87.87 Z" fill="#5342C9" fill-opacity="0.58" />
+    <path d="M 25.89,42.00 L 62.67,20.77 A 2.67,2.67 0 0,1 65.33,20.77 L 87.63,33.64 A 28.96,28.96 0 0,1 102.11,58.72 L 102.11,69.28 A 28.96,28.96 0 0,1 87.63,94.36 L 64.00,108.00 L 64.00,64.00 Z M 71.43,59.71 L 40.76,42.00 L 60.76,30.45 A 6.48,6.48 0 0,1 67.24,30.45 L 83.91,40.08 A 21.53,21.53 0 0,1 94.67,58.72 L 94.67,69.28 A 21.53,21.53 0 0,1 83.91,87.92 L 71.43,95.13 Z" fill="url(#dc-icon-top)" fill-rule="evenodd" />
+    <path d="M 25.89,42.00 L 62.67,20.77 A 2.67,2.67 0 0,1 65.33,20.77 L 87.63,33.64 A 28.96,28.96 0 0,1 102.11,58.72 L 102.11,69.28 A 28.96,28.96 0 0,1 87.63,94.36 L 64.00,108.00 L 64.00,64.00 Z M 71.43,59.71 L 40.76,42.00 L 60.76,30.45 A 6.48,6.48 0 0,1 67.24,30.45 L 83.91,40.08 A 21.53,21.53 0 0,1 94.67,58.72 L 94.67,69.28 A 21.53,21.53 0 0,1 83.91,87.92 L 71.43,95.13 Z" fill="url(#dc-icon-bot)" fill-rule="evenodd" />
+    <path d="M 64.00,64.00 L 71.43,59.71 L 71.43,95.13 L 64.00,108.00 Z" fill="url(#dc-icon-fr)" />
+    <path d="M 25.89,42.00 L 64.00,64.00 L 64.00,108.00 L 29.32,87.98 Q 25.89,86.00 25.89,82.04 Z M 33.33,54.87 L 33.33,79.95 Q 33.33,81.71 34.85,82.59 L 56.57,95.13 L 56.57,68.29 Z" fill="url(#dc-icon-left)" fill-rule="evenodd" />
+  </g>
+</svg>

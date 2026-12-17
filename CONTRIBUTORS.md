@@ -29,7 +29,7 @@ Open `http://localhost:3000`.
 ### Useful Scripts
 
 ```bash
-npm run dev               # Start the web studio dev server
+npm run dev               # Start the web editor dev server
 npm run build             # Build core, app, MCP server, and server
 npm run check             # Biome lint/format + strict tsc --noEmit
 npm run check:fix         # Apply safe Biome fixes
@@ -49,7 +49,7 @@ The repository ships VS Code settings for the [Biome extension](https://marketpl
 | Package | Name | Responsibility |
 | --- | --- | --- |
 | [`packages/draftcube-core`](./packages/draftcube-core) | `@draftcube/core` | Headless v2 diagram schema, immutable commands, A* pathfinder, layout engine, built-in icons, and SVG exporter |
-| [`packages/draftcube-app`](./packages/draftcube-app) | `draftcube-app` | Isometric diagramming web studio (React, Tailwind CSS v4, Radix UI, Zustand, Rsbuild) |
+| [`packages/draftcube-app`](./packages/draftcube-app) | `draftcube-app` | Isometric diagram web editor (React, Tailwind CSS v4, Radix UI, Zustand, Rsbuild) |
 | [`packages/draftcube-server`](./packages/draftcube-server) | `@draftcube/server` | Self-hostable Hono API, static SPA host, WebSocket live sync, and Streamable HTTP `/mcp` mount |
 | [`packages/draftcube-mcp`](./packages/draftcube-mcp) | `@draftcube/mcp` | Native MCP server (`stdio` CLI and Streamable HTTP handler) |
 

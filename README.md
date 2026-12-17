@@ -1,6 +1,8 @@
+![Draftcube — Self-hostable, AI-native 2.5D isometric architecture editor](docs/assets/draftcube-hero.svg)
+
 # Draftcube
 
-Self-hostable, AI-native isometric architecture diagramming studio.
+Self-hostable, AI-native isometric architecture diagram editor.
 
 [![Live Demo](https://img.shields.io/badge/Live%20Demo-GitHub%20Pages-7c6cf6?style=flat)](https://stasys-hub.github.io/draftcube/)
 [![CI](https://github.com/stasys-hub/draftcube/actions/workflows/ci.yml/badge.svg)](https://github.com/stasys-hub/draftcube/actions/workflows/ci.yml)
@@ -10,12 +12,12 @@ Self-hostable, AI-native isometric architecture diagramming studio.
 
 > **Try it now:** Open the [**Live Demo**](https://stasys-hub.github.io/draftcube/) directly in your browser — no install or account required (diagrams save locally in your browser with IndexedDB icon packs and full SVG/PNG/JSON export).
 
-![Draftcube isometric architecture diagramming studio](docs/assets/studio-screenshot.jpg)
+![Draftcube isometric architecture diagram editor](docs/assets/studio-screenshot.jpg)
 
 ## Highlights
 
 - **Headless Core (`@draftcube/core`)** — Pure TypeScript v2 Zod schema, JSON Schema export, immutable command mutations, hierarchical drill-down view utilities (`ADR-0013`), 18 built-in MIT isometric core icons, 8-directional A* pathfinding, semantic auto-layout (`placeInZone`, `placeRelativeTo`, `autoLayout`), deterministic **Compose / Podman Quadlets / Kubernetes & Helm YAML** importers (`ADR-0011`), and deterministic vector SVG export with optional 2.5D tile projection and collision-avoiding connector labels.
-- **Modern Studio UI (`packages/draftcube-app`)** — Built on React, Tailwind CSS v4, Radix UI, Lucide, Zustand, and self-hosted Roboto typography. Includes a unified floating left workspace panel (`ADR-0009`), bottom tool dock, contextual right inspector with sticky actions, `Cmd/Ctrl+K` command palette, drag-and-drop placement with ghost previews and snap pulses, animated data-flow connectors & step-through presentation mode (`ADR-0008`), **hierarchical drill-down views** with canvas zoom-in badges, breadcrumbs, scroll-out-to-parent gesture, and smooth transitions (`ADR-0013`), editable connector paths & collision-avoiding label overlay, per-node & per-icon scaling (`ADR-0007`), elevated `labelHeight` callouts, context menus, inline editing, multi-view diagrams, starter templates, one-click Infrastructure manifest import, optional 2.5D tile projection for flat 2D logos, dark/light themes, 100-step undo/redo with smooth motion transitions, and SVG/2× PNG/JSON/clipboard export.
+- **Modern Editor UI (`packages/draftcube-app`)** — Built on React, Tailwind CSS v4, Radix UI, Lucide, Zustand, and self-hosted Roboto typography. Includes a unified floating left workspace panel (`ADR-0009`), bottom tool dock, contextual right inspector with sticky actions, `Cmd/Ctrl+K` command palette, drag-and-drop placement with ghost previews and snap pulses, animated data-flow connectors & step-through presentation mode (`ADR-0008`), **hierarchical drill-down views** with canvas zoom-in badges, breadcrumbs, scroll-out-to-parent gesture, and smooth transitions (`ADR-0013`), editable connector paths & collision-avoiding label overlay, per-node & per-icon scaling (`ADR-0007`), elevated `labelHeight` callouts, context menus, inline editing, multi-view diagrams, starter templates, one-click Infrastructure manifest import, optional 2.5D tile projection for flat 2D logos, dark/light themes, 100-step undo/redo with smooth motion transitions, and SVG/2× PNG/JSON/clipboard export.
 - **Optional Icon Packs & Open Iconify Search (`ADR-0006`)** — 3-tab `Icons` browser (`Library` | `Packs` | `Online`) supporting curated optional packs (`cloud-native-isometric`, `simple-icons-infra`, `open-tech-logos`), IndexedDB browser persistence in local-only mode, `DATA_DIR/packs/` persistence on self-hosted servers, and batched open-license Iconify search (`MIT`, `Apache-2.0`, `ISC`, `CC0-1.0`) with mirror fallback.
 - **Self-Hostable Hono Server + Live WebSocket Sync (`@draftcube/server`)** — Single-process non-root Node 22 server serving the static SPA, validated REST API with atomic JSON writes, real-time WebSocket live canvas sync (`/ws/diagrams/:id`), optional Bearer `AUTH_TOKEN`, `/healthz` and `/readyz` probes, and hardened Docker Compose packaging.
 - **Native MCP Server & Agent Skill (`@draftcube/mcp`)** — Native Model Context Protocol server over `stdio` and Streamable HTTP (`/mcp`) exposing **19 semantic tools** (including `import_infrastructure`), **4 token-efficient resources** (`icons://catalog`, `templates://catalog`, `diagram://{id}`, `diagram://{id}/svg`), and **2 guided prompts** (`design_architecture`, `review_diagram`) wired into live WebSocket sync, paired with the [`draftcube-architect`](./skills/draftcube-architect/SKILL.md) Agent Skill.
@@ -25,7 +27,7 @@ Self-hostable, AI-native isometric architecture diagramming studio.
 | Package | Name | Responsibility |
 | --- | --- | --- |
 | [`packages/draftcube-core`](./packages/draftcube-core) | `@draftcube/core` | Headless v2 diagram schema, immutable commands, A* pathfinder, layout engine, built-in icons, and SVG exporter |
-| [`packages/draftcube-app`](./packages/draftcube-app) | `draftcube-app` | Isometric diagramming web studio (React, Tailwind CSS v4, Radix UI, Zustand, Rsbuild) |
+| [`packages/draftcube-app`](./packages/draftcube-app) | `draftcube-app` | Isometric diagram web editor (React, Tailwind CSS v4, Radix UI, Zustand, Rsbuild) |
 | [`packages/draftcube-server`](./packages/draftcube-server) | `@draftcube/server` | Self-hostable Hono API, static SPA host, WebSocket live sync, and Streamable HTTP `/mcp` mount |
 | [`packages/draftcube-mcp`](./packages/draftcube-mcp) | `@draftcube/mcp` | Native MCP server (`stdio` CLI and Streamable HTTP handler) |
 
@@ -33,7 +35,7 @@ Self-hostable, AI-native isometric architecture diagramming studio.
 
 ### Hosted Browser Demo
 
-Open [https://stasys-hub.github.io/draftcube/](https://stasys-hub.github.io/draftcube/) to try Draftcube Studio immediately in local browser mode (`localStorage` + IndexedDB icon packs). To enable shared disk persistence, WebSocket live canvas sync, and the native `/mcp` endpoint, self-host with Docker Compose below.
+Open [https://stasys-hub.github.io/draftcube/](https://stasys-hub.github.io/draftcube/) to try the Draftcube Editor immediately in local browser mode (`localStorage` + IndexedDB icon packs). To enable shared disk persistence, WebSocket live canvas sync, and the native `/mcp` endpoint, self-host with Docker Compose below.
 
 ### Local Development
 
@@ -82,7 +84,7 @@ Start `@draftcube/server` (locally or via Docker Compose) and point your MCP cli
 http://localhost:3000/mcp
 ```
 
-If `AUTH_TOKEN` is set on the server, pass `Authorization: Bearer <AUTH_TOKEN>` in your MCP client headers. Edits made through `/mcp` broadcast immediately over WebSocket to open studio sessions.
+If `AUTH_TOKEN` is set on the server, pass `Authorization: Bearer <AUTH_TOKEN>` in your MCP client headers. Edits made through `/mcp` broadcast immediately over WebSocket to open editor sessions.
 
 #### Option B: Local `stdio` CLI
 
