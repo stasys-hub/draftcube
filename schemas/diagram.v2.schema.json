@@ -34,10 +34,7 @@
             "minLength": 1
           }
         },
-        "required": [
-          "id",
-          "value"
-        ],
+        "required": ["id", "value"],
         "additionalProperties": false
       }
     },
@@ -73,13 +70,7 @@
             "maximum": 2.5
           }
         },
-        "required": [
-          "id",
-          "name",
-          "url",
-          "isIsometric",
-          "collection"
-        ],
+        "required": ["id", "name", "url", "isIsometric", "collection"],
         "additionalProperties": false
       }
     },
@@ -112,11 +103,7 @@
             }
           }
         },
-        "required": [
-          "id",
-          "name",
-          "icon"
-        ],
+        "required": ["id", "name", "icon"],
         "additionalProperties": false
       }
     },
@@ -165,10 +152,7 @@
                       "maximum": 9007199254740991
                     }
                   },
-                  "required": [
-                    "x",
-                    "y"
-                  ],
+                  "required": ["x", "y"],
                   "additionalProperties": false
                 },
                 "labelHeight": {
@@ -186,10 +170,7 @@
                   "minLength": 1
                 }
               },
-              "required": [
-                "id",
-                "tile"
-              ],
+              "required": ["id", "tile"],
               "additionalProperties": false
             }
           },
@@ -217,10 +198,7 @@
                       "maximum": 9007199254740991
                     }
                   },
-                  "required": [
-                    "x",
-                    "y"
-                  ],
+                  "required": ["x", "y"],
                   "additionalProperties": false
                 },
                 "to": {
@@ -237,10 +215,7 @@
                       "maximum": 9007199254740991
                     }
                   },
-                  "required": [
-                    "x",
-                    "y"
-                  ],
+                  "required": ["x", "y"],
                   "additionalProperties": false
                 },
                 "color": {
@@ -255,11 +230,7 @@
                   "minLength": 1
                 }
               },
-              "required": [
-                "id",
-                "from",
-                "to"
-              ],
+              "required": ["id", "from", "to"],
               "additionalProperties": false
             }
           },
@@ -304,10 +275,7 @@
                                 "maximum": 9007199254740991
                               }
                             },
-                            "required": [
-                              "x",
-                              "y"
-                            ],
+                            "required": ["x", "y"],
                             "additionalProperties": false
                           },
                           "anchor": {
@@ -318,10 +286,7 @@
                         "additionalProperties": false
                       }
                     },
-                    "required": [
-                      "id",
-                      "ref"
-                    ],
+                    "required": ["id", "ref"],
                     "additionalProperties": false
                   }
                 },
@@ -338,21 +303,12 @@
                 "style": {
                   "default": "SOLID",
                   "type": "string",
-                  "enum": [
-                    "SOLID",
-                    "DASHED",
-                    "DOTTED"
-                  ]
+                  "enum": ["SOLID", "DASHED", "DOTTED"]
                 },
                 "direction": {
                   "default": "FORWARD",
                   "type": "string",
-                  "enum": [
-                    "FORWARD",
-                    "BACKWARD",
-                    "BIDIRECTIONAL",
-                    "NONE"
-                  ]
+                  "enum": ["FORWARD", "BACKWARD", "BIDIRECTIONAL", "NONE"]
                 },
                 "description": {
                   "type": "string"
@@ -366,13 +322,7 @@
                   "type": "boolean"
                 }
               },
-              "required": [
-                "id",
-                "anchors",
-                "width",
-                "style",
-                "direction"
-              ],
+              "required": ["id", "anchors", "width", "style", "direction"],
               "additionalProperties": false
             }
           },
@@ -400,10 +350,7 @@
                       "maximum": 9007199254740991
                     }
                   },
-                  "required": [
-                    "x",
-                    "y"
-                  ],
+                  "required": ["x", "y"],
                   "additionalProperties": false
                 },
                 "content": {
@@ -419,42 +366,19 @@
                 "orientation": {
                   "default": "X",
                   "type": "string",
-                  "enum": [
-                    "X",
-                    "Y"
-                  ]
+                  "enum": ["X", "Y"]
                 }
               },
-              "required": [
-                "id",
-                "tile",
-                "content",
-                "fontSize",
-                "orientation"
-              ],
+              "required": ["id", "tile", "content", "fontSize", "orientation"],
               "additionalProperties": false
             }
           }
         },
-        "required": [
-          "id",
-          "name",
-          "items",
-          "zones",
-          "connectors",
-          "textBoxes"
-        ],
+        "required": ["id", "name", "items", "zones", "connectors", "textBoxes"],
         "additionalProperties": false
       }
     }
   },
-  "required": [
-    "schemaVersion",
-    "title",
-    "colors",
-    "customIcons",
-    "items",
-    "views"
-  ],
+  "required": ["schemaVersion", "title", "colors", "customIcons", "items", "views"],
   "additionalProperties": false
 }
