@@ -2,9 +2,9 @@
 
 > **Recommended:** When an AI agent is connected to a running Draftcube instance or local workspace, prefer the **native MCP server** ([docs/AI_AND_MCP.md](./docs/AI_AND_MCP.md)) and the **Draftcube Architect Agent Skill** ([skills/draftcube-architect/SKILL.md](./skills/draftcube-architect/SKILL.md)) instead of hand-writing raw JSON. MCP tools handle semantic placement (`zoneId`, `relativeTo`), atomic `batch_commands`, `auto_layout`, `validate_diagram`, and live WebSocket canvas updates automatically.
 
-Use this guide when generating standalone **Draftcube v2 JSON** files for import via **Import / Export** in Draftcube Studio or via `POST /api/diagrams`.
+Use this guide when generating standalone **Draftcube v2 JSON** files for import via **Import / Export** in the Draftcube Editor or via `POST /api/diagrams`.
 
-> **Note on legacy v1:** Do **not** generate legacy Isoflow compact (`t` / `i` / `v`) or legacy v1 (`icons` / `rectangles` / `showArrow`) JSON for new diagrams. Draftcube Studio automatically upgrades imported legacy v1 files via `importLegacyV1Diagram`, while all native diagrams, APIs, and exports use **v2 (`schemaVersion: "2.0"`)**.
+> **Note on legacy v1:** Do **not** generate legacy Isoflow compact (`t` / `i` / `v`) or legacy v1 (`icons` / `rectangles` / `showArrow`) JSON for new diagrams. Draftcube Editor automatically upgrades imported legacy v1 files via `importLegacyV1Diagram`, while all native diagrams, APIs, and exports use **v2 (`schemaVersion: "2.0"`)**.
 
 ---
 

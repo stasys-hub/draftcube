@@ -25,6 +25,7 @@ import {
 } from 'lucide-react';
 import type React from 'react';
 import { useEffect, useRef, useState } from 'react';
+import { DraftcubeMark } from '@/components/ui/DraftcubeMark';
 import {
   Badge,
   DropdownMenu,
@@ -268,27 +269,7 @@ export const WorkspacePanel = () => {
                       'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)] cursor-pointer'
                     )}
                   >
-                    <svg
-                      viewBox="0 0 24 24"
-                      className="h-5 w-5 shrink-0"
-                      fill="none"
-                      aria-hidden="true"
-                    >
-                      <title>Draftcube</title>
-                      <path
-                        d="M12 2.5L20.5 7.25V16.75L12 21.5L3.5 16.75V7.25L12 2.5Z"
-                        fill="var(--accent-soft)"
-                        stroke="var(--accent)"
-                        strokeWidth="1.75"
-                        strokeLinejoin="round"
-                      />
-                      <path
-                        d="M12 12L20.5 7.25M12 12V21.5M12 12L3.5 7.25"
-                        stroke="var(--accent)"
-                        strokeWidth="1.5"
-                        strokeLinejoin="round"
-                      />
-                    </svg>
+                    <DraftcubeMark className="h-5 w-5 shrink-0" />
                     <ChevronDown className="h-3 w-3 text-[var(--text-muted)]" />
                   </button>
                 </DropdownMenuTrigger>

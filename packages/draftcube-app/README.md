@@ -1,6 +1,12 @@
-# Draftcube Studio (`draftcube-app`)
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="../../docs/assets/draftcube-lockup-dark.svg" />
+  <source media="(prefers-color-scheme: light)" srcset="../../docs/assets/draftcube-lockup-light.svg" />
+  <img alt="Draftcube" src="../../docs/assets/draftcube-lockup-dark.svg" height="44" />
+</picture>
 
-Web studio frontend for [Draftcube](../../README.md) — an AI-native, self-hostable isometric architecture diagramming studio powered by `@draftcube/core`.
+# Draftcube Editor (`draftcube-app`)
+
+Web editor frontend for [Draftcube](../../README.md) — an AI-native, self-hostable isometric architecture diagram editor powered by `@draftcube/core`.
 
 ## Architecture & Stack
 
@@ -9,7 +15,7 @@ Web studio frontend for [Draftcube](../../README.md) — an AI-native, self-host
 - **Security**: `DOMPurify` sanitization for custom SVGs and rendered Markdown node descriptions
 - **Bundler**: Rsbuild (`rsbuild dev`, `rsbuild build`, `rsbuild preview`)
 
-## Studio Capabilities
+## Editor Capabilities
 
 - **Workspace Shell**: Collapsible floating left sidebar (`Diagrams`, `Icons & Assets`, `Layers`, `Auto-Layout & AI`, `Import/Export`, `Validation`, `Settings`), bottom tool dock, contextual right inspector, and `Cmd/Ctrl+K` command palette.
 - **Isometric Canvas**: Zoom-to-cursor, Spacebar/middle-mouse pan, marquee multi-select, drag-and-drop icon placement, whole-zone dragging (`Ctrl`/`Alt` for isolated zone drag), A*-routed connectors, inline text editing, context menu actions, multi-view diagrams, and starter templates.

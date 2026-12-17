@@ -1,6 +1,6 @@
 # AI & MCP Integration Guide
 
-Draftcube (`@draftcube/mcp`) includes a native Model Context Protocol (MCP) server so AI coding agents can create, inspect, arrange, validate, and export 2.5D isometric architecture diagrams—with real-time WebSocket sync to open browser studio sessions.
+Draftcube (`@draftcube/mcp`) includes a native Model Context Protocol (MCP) server so AI coding agents can create, inspect, arrange, validate, and export 2.5D isometric architecture diagrams—with real-time WebSocket sync to open browser editor sessions.
 
 ---
 
@@ -17,13 +17,13 @@ PORT=3000 STATIC_DIR=./packages/draftcube-app/build DATA_DIR=./data \
   node packages/draftcube-server/dist/main.js
 ```
 
-The server exposes the Studio UI, REST API, WebSocket live sync (`/ws/diagrams/:id`), and Streamable HTTP MCP endpoint on the same origin:
+The server exposes the Editor UI, REST API, WebSocket live sync (`/ws/diagrams/:id`), and Streamable HTTP MCP endpoint on the same origin:
 
 ```text
 http://localhost:3000/mcp
 ```
 
-> **Tip:** Inside the Draftcube Studio UI, open **Auto-Layout & AI** in the left sidebar to copy ready-made **Streamable HTTP** or **Local stdio** JSON snippets that automatically match your active browser origin and port (for example `http://localhost:3001/mcp` or `https://diagrams.example.com/mcp`).
+> **Tip:** Inside the Draftcube Editor UI, open **Auto-Layout & AI** in the left sidebar to copy ready-made **Streamable HTTP** or **Local stdio** JSON snippets that automatically match your active browser origin and port (for example `http://localhost:3001/mcp` or `https://diagrams.example.com/mcp`).
 
 Every mutation made through `/mcp` persists atomically and broadcasts immediately over WebSocket:
 - **`diagram:sync` / `diagram:deleted`**: Updates open browser tabs viewing that diagram in real time.
@@ -110,7 +110,7 @@ Omit `DRAFTCUBE_SERVER_URL` and set `DRAFTCUBE_DATA_DIR` (defaults to `./data`) 
 
 ## How to Use Native AI Integration (Live Workflow)
 
-1. **Start Draftcube Server** (Docker Compose or `node packages/draftcube-server/dist/main.js`) and open the Studio in your browser (confirm **Server Connected** in the bottom-left sidebar).
+1. **Start Draftcube Server** (Docker Compose or `node packages/draftcube-server/dist/main.js`) and open the Editor in your browser (confirm **Server Connected** in the bottom-left sidebar).
 2. **Connect your AI client** using the copyable snippet in the sidebar's **Auto-Layout & AI** panel (or one of the client configs above).
 3. **Install the `draftcube-architect` skill** (below) so your agent knows Draftcube's zone padding, `batch_commands`, `labelHeight` stem, and `validate_diagram` rules.
 4. **Prompt your agent** and watch the canvas respond live:
