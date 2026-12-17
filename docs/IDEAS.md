@@ -40,7 +40,7 @@ Planned delivery:
 ### I-1: Flat ⇄ isometric view toggle
 - One key (e.g. `Tab`) switches the canvas between a flat orthographic grid and the isometric projection.
 - Dense layouts are easier to edit on a flat grid, while the isometric view stays the presentation and export format.
-- `@fossflow/core` geometry is already pure, so this is mainly a projection swap in the canvas renderer and hit-testing. The diagram data stays unchanged.
+- `@draftcube/core` geometry is already pure, so this is mainly a projection swap in the canvas renderer and hit-testing. The diagram data stays unchanged.
 - Open questions: should exports follow the active mode? How do icons render in flat mode (top-down glyph vs. upright)?
 
 ### I-2: Elevated zones
@@ -90,7 +90,7 @@ Planned delivery:
 - Must strictly enforce safety: compressed/decompressed size caps (decompression-bomb guard), Zod v2 schema validation, DOMPurify SVG/Markdown sanitization, and safe handling of oversized/custom-icon payloads.
 
 ### I-9: Infrastructure & diagram format importers *(Tier 1 Done via ADR-0011; Tier 2/3 open)*
-- **Shipped (`ADR-0011`, `feat/infra-importers`):** Deterministic parsers in `@fossflow/core` (`detectInfraFormat`, `importInfrastructure`), Studio **Import / Export → Infrastructure** tab, and MCP `import_infrastructure` tool covering:
+- **Shipped (`ADR-0011`, `feat/infra-importers`):** Deterministic parsers in `@draftcube/core` (`detectInfraFormat`, `importInfrastructure`), Studio **Import / Export → Infrastructure** tab, and MCP `import_infrastructure` tool covering:
   - **Compose Spec** (`compose.yml` / `docker-compose.yml` — Docker Compose & Podman Compose)
   - **Podman Quadlets** (`.container`, `.pod`, `.network`, `.volume`) & `podman generate kube`
   - **Kubernetes YAML / `helm template`** multi-document output (`Namespace`, `Ingress`, `HTTPRoute`, `Service`, `Deployment`, `StatefulSet`, `DaemonSet`, `Pod`, `Job`, `CronJob`, `PersistentVolumeClaim`, `NetworkPolicy`, optional redacted `ConfigMap`/`Secret`)
@@ -111,7 +111,7 @@ Planned delivery:
 
 ## Inspirational References
 
-- **[Designed to Scale](https://designed-to-scale.vercel.app/#/)** *(added 2026-12-15)* — Interactive software architecture and system design platform using animated, step-by-step diagrams to walk through scaling concepts (load balancing, caching, sharding, queues, consensus) and real-world case studies from a single server to millions of users. Potential inspiration for FossFLOW:
+- **[Designed to Scale](https://designed-to-scale.vercel.app/#/)** *(added 2026-12-15)* — Interactive software architecture and system design platform using animated, step-by-step diagrams to walk through scaling concepts (load balancing, caching, sharding, queues, consensus) and real-world case studies from a single server to millions of users. Potential inspiration for Draftcube:
   - Guided narrative steps paired with view transitions (side-panel or caption card explaining *why* each architecture stage evolved).
   - Interactive request-flow storytelling / scenario playback on top of animated connectors and presentation mode.
   - Curated multi-view scaling case-study templates (e.g., single server → load balanced → cached → sharded).

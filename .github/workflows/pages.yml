@@ -4,8 +4,8 @@ on:
   push:
     branches: ['main']
     paths:
-      - 'packages/fossflow-core/**'
-      - 'packages/fossflow-app/**'
+      - 'packages/draftcube-core/**'
+      - 'packages/draftcube-app/**'
       - 'package.json'
       - 'package-lock.json'
       - '.github/workflows/pages.yml'
@@ -47,12 +47,12 @@ jobs:
         run: |
           npm run build:core
           PUBLIC_URL="${BASE_PATH%/}/" npm run build:app
-          touch packages/fossflow-app/build/.nojekyll
+          touch packages/draftcube-app/build/.nojekyll
 
       - name: Upload Pages artifact
         uses: actions/upload-pages-artifact@v3
         with:
-          path: packages/fossflow-app/build
+          path: packages/draftcube-app/build
 
   deploy:
     needs: build

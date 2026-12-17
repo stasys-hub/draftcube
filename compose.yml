@@ -1,6 +1,6 @@
 services:
-  fossflow:
-    image: ${FOSSFLOW_IMAGE:-fossflow:latest}
+  draftcube:
+    image: ${DRAFTCUBE_IMAGE:-draftcube:latest}
     build:
       context: .
       dockerfile: Dockerfile
@@ -19,7 +19,7 @@ services:
       BASE_PATH: ${BASE_PATH:-}
       LOG_LEVEL: ${LOG_LEVEL:-info}
     volumes:
-      - fossflow_data:/data
+      - draftcube_data:/data
     read_only: true
     tmpfs:
       - /tmp
@@ -41,4 +41,4 @@ services:
       start_period: 10s
 
 volumes:
-  fossflow_data:
+  draftcube_data:

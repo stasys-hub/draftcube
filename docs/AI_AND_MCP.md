@@ -1,20 +1,20 @@
 # AI & MCP Integration Guide
 
-FossFLOW (`@fossflow/mcp`) includes a native Model Context Protocol (MCP) server so AI coding agents can create, inspect, arrange, validate, and export 2.5D isometric architecture diagrams—with real-time WebSocket sync to open browser studio sessions.
+Draftcube (`@draftcube/mcp`) includes a native Model Context Protocol (MCP) server so AI coding agents can create, inspect, arrange, validate, and export 2.5D isometric architecture diagrams—with real-time WebSocket sync to open browser studio sessions.
 
 ---
 
 ## Quick Setup
 
-Connect your MCP client using either **Streamable HTTP** (recommended when running `@fossflow/server` or Docker) or **local `stdio`**.
+Connect your MCP client using either **Streamable HTTP** (recommended when running `@draftcube/server` or Docker) or **local `stdio`**.
 
 ### Option A: Streamable HTTP (`/mcp`) — Live Browser Sync
 
-Start `@fossflow/server` via Docker Compose (`docker compose up -d --build`) or locally after `npm run build`:
+Start `@draftcube/server` via Docker Compose (`docker compose up -d --build`) or locally after `npm run build`:
 
 ```bash
-PORT=3000 STATIC_DIR=./packages/fossflow-app/build DATA_DIR=./data \
-  node packages/fossflow-server/dist/main.js
+PORT=3000 STATIC_DIR=./packages/draftcube-app/build DATA_DIR=./data \
+  node packages/draftcube-server/dist/main.js
 ```
 
 The server exposes the Studio UI, REST API, WebSocket live sync (`/ws/diagrams/:id`), and Streamable HTTP MCP endpoint on the same origin:
@@ -23,7 +23,7 @@ The server exposes the Studio UI, REST API, WebSocket live sync (`/ws/diagrams/:
 http://localhost:3000/mcp
 ```
 
-> **Tip:** Inside the FossFLOW Studio UI, open **Auto-Layout & AI** in the left sidebar to copy ready-made **Streamable HTTP** or **Local stdio** JSON snippets that automatically match your active browser origin and port (for example `http://localhost:3001/mcp` or `https://diagrams.example.com/mcp`).
+> **Tip:** Inside the Draftcube Studio UI, open **Auto-Layout & AI** in the left sidebar to copy ready-made **Streamable HTTP** or **Local stdio** JSON snippets that automatically match your active browser origin and port (for example `http://localhost:3001/mcp` or `https://diagrams.example.com/mcp`).
 
 Every mutation made through `/mcp` persists atomically and broadcasts immediately over WebSocket:
 - **`diagram:sync` / `diagram:deleted`**: Updates open browser tabs viewing that diagram in real time.
@@ -33,10 +33,10 @@ Every mutation made through `/mcp` persists atomically and broadcasts immediatel
 
 ```bash
 # Unauthenticated local server
-claude mcp add --transport http fossflow http://localhost:3000/mcp
+claude mcp add --transport http draftcube http://localhost:3000/mcp
 
-# When AUTH_TOKEN is enabled on @fossflow/server
-claude mcp add --transport http fossflow http://localhost:3000/mcp \
+# When AUTH_TOKEN is enabled on @draftcube/server
+claude mcp add --transport http draftcube http://localhost:3000/mcp \
   --header "Authorization: Bearer <AUTH_TOKEN>"
 ```
 
@@ -45,7 +45,7 @@ claude mcp add --transport http fossflow http://localhost:3000/mcp \
 ```json
 {
   "mcpServers": {
-    "fossflow": {
+    "draftcube": {
       "url": "http://localhost:3000/mcp",
       "headers": {
         "Authorization": "Bearer <AUTH_TOKEN>"
@@ -61,7 +61,7 @@ claude mcp add --transport http fossflow http://localhost:3000/mcp \
 
 ### Option B: Local `stdio` CLI
 
-Build `@fossflow/core` and `@fossflow/mcp` from the repository root:
+Build `@draftcube/core` and `@draftcube/mcp` from the repository root:
 
 ```bash
 npm install
@@ -69,19 +69,19 @@ npm run build:core
 npm run build:mcp
 ```
 
-Then configure your MCP client to launch `packages/fossflow-mcp/dist/cli.js` directly with Node.js:
+Then configure your MCP client to launch `packages/draftcube-mcp/dist/cli.js` directly with Node.js:
 
-#### Mode 1: Connected to a Running `@fossflow/server` (Live WebSocket Sync)
+#### Mode 1: Connected to a Running `@draftcube/server` (Live WebSocket Sync)
 
 ```json
 {
   "mcpServers": {
-    "fossflow": {
+    "draftcube": {
       "command": "node",
-      "args": ["/absolute/path/to/FossFLOW/packages/fossflow-mcp/dist/cli.js"],
+      "args": ["/absolute/path/to/Draftcube/packages/draftcube-mcp/dist/cli.js"],
       "env": {
-        "FOSSFLOW_SERVER_URL": "http://localhost:3000",
-        "FOSSFLOW_AUTH_TOKEN": "<optional-bearer-token>"
+        "DRAFTCUBE_SERVER_URL": "http://localhost:3000",
+        "DRAFTCUBE_AUTH_TOKEN": "<optional-bearer-token>"
       }
     }
   }
@@ -90,16 +90,16 @@ Then configure your MCP client to launch `packages/fossflow-mcp/dist/cli.js` dir
 
 #### Mode 2: Direct Local Directory Mode (No HTTP Server Required)
 
-Omit `FOSSFLOW_SERVER_URL` and set `FOSSFLOW_DATA_DIR` (defaults to `./data`) to read and write `<id>.json` diagram files atomically on disk:
+Omit `DRAFTCUBE_SERVER_URL` and set `DRAFTCUBE_DATA_DIR` (defaults to `./data`) to read and write `<id>.json` diagram files atomically on disk:
 
 ```json
 {
   "mcpServers": {
-    "fossflow": {
+    "draftcube": {
       "command": "node",
-      "args": ["/absolute/path/to/FossFLOW/packages/fossflow-mcp/dist/cli.js"],
+      "args": ["/absolute/path/to/Draftcube/packages/draftcube-mcp/dist/cli.js"],
       "env": {
-        "FOSSFLOW_DATA_DIR": "/absolute/path/to/diagrams"
+        "DRAFTCUBE_DATA_DIR": "/absolute/path/to/diagrams"
       }
     }
   }
@@ -110,13 +110,13 @@ Omit `FOSSFLOW_SERVER_URL` and set `FOSSFLOW_DATA_DIR` (defaults to `./data`) to
 
 ## How to Use Native AI Integration (Live Workflow)
 
-1. **Start FossFLOW Server** (Docker Compose or `node packages/fossflow-server/dist/main.js`) and open the Studio in your browser (confirm **Server Connected** in the bottom-left sidebar).
+1. **Start Draftcube Server** (Docker Compose or `node packages/draftcube-server/dist/main.js`) and open the Studio in your browser (confirm **Server Connected** in the bottom-left sidebar).
 2. **Connect your AI client** using the copyable snippet in the sidebar's **Auto-Layout & AI** panel (or one of the client configs above).
-3. **Install the `fossflow-architect` skill** (below) so your agent knows FossFLOW's zone padding, `batch_commands`, `labelHeight` stem, and `validate_diagram` rules.
+3. **Install the `draftcube-architect` skill** (below) so your agent knows Draftcube's zone padding, `batch_commands`, `labelHeight` stem, and `validate_diagram` rules.
 4. **Prompt your agent** and watch the canvas respond live:
 
 > **Example — Create a multi-view diagram:**
-> *"Use the `fossflow-architect` skill and FossFLOW MCP to create a multi-view diagram `ai-agent-platform` titled `Self-Hosted AI Agent Platform` with an `overview` view and a `rag-pipeline` view. Use `batch_commands`, `core:*` icons, `SOLID` sync connectors, `DASHED` async connectors, and `labelHeight: 90` on crowded nodes. Run `auto_layout` (`zone-grouped`) and `validate_diagram` until 0 errors."*
+> *"Use the `draftcube-architect` skill and Draftcube MCP to create a multi-view diagram `ai-agent-platform` titled `Self-Hosted AI Agent Platform` with an `overview` view and a `rag-pipeline` view. Use `batch_commands`, `core:*` icons, `SOLID` sync connectors, `DASHED` async connectors, and `labelHeight: 90` on crowded nodes. Run `auto_layout` (`zone-grouped`) and `validate_diagram` until 0 errors."*
 
 When the agent creates the diagram, a **`New diagram available — [Open]`** toast pops up immediately in your open browser tab. Click **Open**, then iterate live:
 
@@ -129,19 +129,19 @@ Every mutation streams onto the open canvas in real time over WebSocket.
 
 ## Installing the Agent Skill
 
-FossFLOW ships a dedicated Agent Skill at [`skills/fossflow-architect/SKILL.md`](../skills/fossflow-architect/SKILL.md) with semantic layout rules, `labelHeight` callout heuristics, `core:*` icon selection, and atomic `batch_commands` workflows.
+Draftcube ships a dedicated Agent Skill at [`skills/draftcube-architect/SKILL.md`](../skills/draftcube-architect/SKILL.md) with semantic layout rules, `labelHeight` callout heuristics, `core:*` icon selection, and atomic `batch_commands` workflows.
 
-- **Workspace-local agents:** Agents that discover repository `skills/*/SKILL.md` directories pick up `skills/fossflow-architect/SKILL.md` automatically.
-- **Claude Code:** Copy or symlink `skills/fossflow-architect` into `.claude/skills/fossflow-architect` (project) or `~/.claude/skills/fossflow-architect` (global).
-- **Cursor:** Copy or symlink `skills/fossflow-architect` into `.cursor/skills/fossflow-architect`.
-- **Antigravity:** Copy or symlink `skills/fossflow-architect` into `~/.gemini/config/skills/fossflow-architect`.
-- **Codex:** Copy or symlink `skills/fossflow-architect` into `~/.codex/skills/fossflow-architect`.
+- **Workspace-local agents:** Agents that discover repository `skills/*/SKILL.md` directories pick up `skills/draftcube-architect/SKILL.md` automatically.
+- **Claude Code:** Copy or symlink `skills/draftcube-architect` into `.claude/skills/draftcube-architect` (project) or `~/.claude/skills/draftcube-architect` (global).
+- **Cursor:** Copy or symlink `skills/draftcube-architect` into `.cursor/skills/draftcube-architect`.
+- **Antigravity:** Copy or symlink `skills/draftcube-architect` into `~/.gemini/config/skills/draftcube-architect`.
+- **Codex:** Copy or symlink `skills/draftcube-architect` into `~/.codex/skills/draftcube-architect`.
 
 ---
 
 ## MCP Reference
 
-`@fossflow/mcp` exposes **19 tools**, **4 resources**, and **2 prompts**.
+`@draftcube/mcp` exposes **19 tools**, **4 resources**, and **2 prompts**.
 
 ### Tools (19)
 
@@ -149,7 +149,7 @@ FossFLOW ships a dedicated Agent Skill at [`skills/fossflow-architect/SKILL.md`]
 | --- | --- | --- |
 | `list_diagrams` | Diagrams | List all available diagrams with title, revision number, updated timestamp, and byte size. |
 | `get_diagram` | Diagrams | Fetch a diagram by `id` plus structural summary. Strips large custom icon payloads unless `includeCustomIconData: true`. |
-| `create_diagram` | Diagrams | Create a new empty FossFLOW v2 diagram (`title`, optional safe `id` and `description`). |
+| `create_diagram` | Diagrams | Create a new empty Draftcube v2 diagram (`title`, optional safe `id` and `description`). |
 | `delete_diagram` | Diagrams | Delete a diagram by `id`. |
 | `search_icons` | Discovery | Search built-in `core:*` icons and installed optional icon packs (`includeInstalledPacks`, default `true`) by free-text `query` and optional `category`, with raw SVG payloads stripped. |
 | `list_templates` | Templates | List built-in starter architecture templates (`microservices`, `kubernetes-cluster`, `event-driven-pipeline`, `ai-rag-stack`). |
@@ -190,4 +190,4 @@ FossFLOW ships a dedicated Agent Skill at [`skills/fossflow-architect/SKILL.md`]
 - **Path-traversal protection (`safeIdSchema`):** All diagram, asset, and resource template IDs are validated against `^[a-zA-Z0-9][a-zA-Z0-9_-]{0,127}$` (`safeIdSchema`) and checked with `path.resolve` containment before touching disk or issuing REST paths.
 - **Token-efficient asset stripping (`<custom-asset>`):** Both `get_diagram` (by default) and `diagram://{id}` replace `data:` URIs and icon URLs longer than 256 characters with `"<custom-asset>"` so large SVG/PNG assets do not flood the LLM context window. Pass `includeCustomIconData: true` to `get_diagram` when raw asset URLs are explicitly needed.
 - **SVG XSS rejection:** Custom icons ingested via `upsert_custom_icon` and `/api/icons/:id` reject unsafe schemes, malformed SVG data URIs, `<script>` tags, `javascript:` URIs, and inline `on*=` event handlers, while `exportDiagramToSvg` strictly XML-escapes all labels, descriptions, and attributes.
-- **Bearer authentication:** Setting `AUTH_TOKEN` on `@fossflow/server` enforces `Authorization: Bearer <token>` on `/api/*`, `/mcp`, and `/ws/diagrams/*` (configure `FOSSFLOW_AUTH_TOKEN` in `stdio` remote mode), leaving `/healthz` and `/readyz` unauthenticated for container probes.
+- **Bearer authentication:** Setting `AUTH_TOKEN` on `@draftcube/server` enforces `Authorization: Bearer <token>` on `/api/*`, `/mcp`, and `/ws/diagrams/*` (configure `DRAFTCUBE_AUTH_TOKEN` in `stdio` remote mode), leaving `/healthz` and `/readyz` unauthenticated for container probes.

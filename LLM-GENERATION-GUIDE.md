@@ -1,25 +1,25 @@
-# FossFLOW v2 Diagram Generation Guide
+# Draftcube v2 Diagram Generation Guide
 
-> **Recommended:** When an AI agent is connected to a running FossFLOW instance or local workspace, prefer the **native MCP server** ([docs/AI_AND_MCP.md](./docs/AI_AND_MCP.md)) and the **FossFLOW Architect Agent Skill** ([skills/fossflow-architect/SKILL.md](./skills/fossflow-architect/SKILL.md)) instead of hand-writing raw JSON. MCP tools handle semantic placement (`zoneId`, `relativeTo`), atomic `batch_commands`, `auto_layout`, `validate_diagram`, and live WebSocket canvas updates automatically.
+> **Recommended:** When an AI agent is connected to a running Draftcube instance or local workspace, prefer the **native MCP server** ([docs/AI_AND_MCP.md](./docs/AI_AND_MCP.md)) and the **Draftcube Architect Agent Skill** ([skills/draftcube-architect/SKILL.md](./skills/draftcube-architect/SKILL.md)) instead of hand-writing raw JSON. MCP tools handle semantic placement (`zoneId`, `relativeTo`), atomic `batch_commands`, `auto_layout`, `validate_diagram`, and live WebSocket canvas updates automatically.
 
-Use this guide when generating standalone **FossFLOW v2 JSON** files for import via **Import / Export** in FossFLOW Studio or via `POST /api/diagrams`.
+Use this guide when generating standalone **Draftcube v2 JSON** files for import via **Import / Export** in Draftcube Studio or via `POST /api/diagrams`.
 
-> **Note on legacy v1:** Do **not** generate legacy Isoflow compact (`t` / `i` / `v`) or legacy v1 (`icons` / `rectangles` / `showArrow`) JSON for new diagrams. FossFLOW Studio automatically upgrades imported legacy v1 files via `importLegacyV1Diagram`, while all native diagrams, APIs, and exports use **v2 (`schemaVersion: "2.0"`)**.
+> **Note on legacy v1:** Do **not** generate legacy Isoflow compact (`t` / `i` / `v`) or legacy v1 (`icons` / `rectangles` / `showArrow`) JSON for new diagrams. Draftcube Studio automatically upgrades imported legacy v1 files via `importLegacyV1Diagram`, while all native diagrams, APIs, and exports use **v2 (`schemaVersion: "2.0"`)**.
 
 ---
 
 ## Machine-Readable JSON Schema
 
-Validate generated JSON against the canonical JSON Schema exported directly from `@fossflow/core`:
+Validate generated JSON against the canonical JSON Schema exported directly from `@draftcube/core`:
 
 - [`schemas/diagram.v2.schema.json`](./schemas/diagram.v2.schema.json) (regenerated via `npm run generate:schema`)
-- Source Zod schema: [`packages/fossflow-core/src/schema/diagram.ts`](./packages/fossflow-core/src/schema/diagram.ts)
+- Source Zod schema: [`packages/draftcube-core/src/schema/diagram.ts`](./packages/draftcube-core/src/schema/diagram.ts)
 
 ---
 
 ## v2 Document Structure
 
-A FossFLOW v2 `DiagramDocument` separates shared component definitions (`items`) from per-view spatial layouts (`views`), enabling multi-view architectures without duplicating node metadata.
+A Draftcube v2 `DiagramDocument` separates shared component definitions (`items`) from per-view spatial layouts (`views`), enabling multi-view architectures without duplicating node metadata.
 
 ### Top-Level Fields
 

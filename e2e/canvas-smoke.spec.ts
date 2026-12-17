@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 
-test.describe('FossFLOW v2 canvas and collapsible sidebar regressions', () => {
+test.describe('Draftcube v2 canvas and collapsible sidebar regressions', () => {
   test('boots cleanly in dark mode without console errors and renders the isometric canvas', async ({
     page
   }) => {
@@ -23,7 +23,7 @@ test.describe('FossFLOW v2 canvas and collapsible sidebar regressions', () => {
 
     const panel = page.getByRole('complementary', { name: 'Workspace panel' });
     await expect(panel).toHaveAttribute('data-collapsed', 'false');
-    await expect(page.getByText(/FossFLOW Core/i)).toBeVisible();
+    await expect(page.getByText(/Draftcube Core/i)).toBeVisible();
 
     await page.getByRole('tab', { name: 'Layers' }).click();
     await expect(page.getByRole('tab', { name: 'Layers' })).toHaveAttribute(
@@ -39,7 +39,7 @@ test.describe('FossFLOW v2 canvas and collapsible sidebar regressions', () => {
     await toggleButton.click();
     await expect(panel).toHaveAttribute('data-collapsed', 'false');
     await page.getByRole('tab', { name: 'Icons' }).click();
-    await expect(page.getByText(/FossFLOW Core/i)).toBeVisible();
+    await expect(page.getByText(/Draftcube Core/i)).toBeVisible();
   });
 
   test('supports placing a node, contextual inspector toggle, Delete, and Undo', async ({

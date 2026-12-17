@@ -1,4 +1,4 @@
-# FossFLOW
+# Draftcube
 
 > Self-hostable, AI-native 2.5D isometric architecture diagramming studio with a headless TypeScript v2 core, deterministic Compose/Podman/Kubernetes importers, native MCP server (19 tools, 4 resources, 2 prompts), and live WebSocket canvas sync.
 
@@ -6,33 +6,33 @@
 
 - [README.md](./README.md): Project overview, monorepo layout, quick start, and quality gates.
 - [docs/AI_AND_MCP.md](./docs/AI_AND_MCP.md): Streamable HTTP (`/mcp`) and `stdio` MCP setup, all 19 tools, 4 resources, 2 prompts, Agent Skill installation, and security notes.
-- [LLM-GENERATION-GUIDE.md](./LLM-GENERATION-GUIDE.md): FossFLOW v2 JSON format specification, 18 built-in `core:*` icons, coordinate and `labelHeight` rules, and valid v2 example.
+- [LLM-GENERATION-GUIDE.md](./LLM-GENERATION-GUIDE.md): Draftcube v2 JSON format specification, 18 built-in `core:*` icons, coordinate and `labelHeight` rules, and valid v2 example.
 - [docs/SELF_HOSTING.md](./docs/SELF_HOSTING.md): Docker Compose deployment, `AUTH_TOKEN` Bearer auth, reverse proxies (Caddy, Traefik, Nginx), optional icon packs, and backups.
 - [AGENTS.md](./AGENTS.md): Repository engineering standards, testing expectations, licensing rules, and ADR governance.
-- [docs/adr/README.md](./docs/adr/README.md): Architecture Decision Records (`ADR-0001` through `ADR-0013`).
+- [docs/adr/README.md](./docs/adr/README.md): Architecture Decision Records (`ADR-0001` through `ADR-0014`).
 
 ## Core Contracts & Schema
 
-- [schemas/diagram.v2.schema.json](./schemas/diagram.v2.schema.json): Generated JSON Schema for FossFLOW v2 `DiagramDocument` validation and LLM structured outputs.
-- [packages/fossflow-core/src/schema/diagram.ts](./packages/fossflow-core/src/schema/diagram.ts): Zod v4 v2 schema (`diagramDocumentSchema`, `safeIdSchema`, `DEFAULT_COLORS`, `exportDiagramJsonSchema`).
-- [packages/fossflow-core/src/contracts.ts](./packages/fossflow-core/src/contracts.ts): `DiagramCommand` union, `ValidationIssue`, `LayoutStrategy`, `SvgExportOptions`, and WebSocket sync event types.
-- [packages/fossflow-core/src/catalog/defaultIcons.ts](./packages/fossflow-core/src/catalog/defaultIcons.ts): Built-in MIT `CORE_ICONS` catalog (`18` `core:*` icon IDs) and `searchCoreIcons`.
-- [packages/fossflow-core/src/templates.ts](./packages/fossflow-core/src/templates.ts): Starter templates (`microservices`, `kubernetes-cluster`, `event-driven-pipeline`, `ai-rag-stack`).
-- [packages/fossflow-core/src/importers/index.ts](./packages/fossflow-core/src/importers/index.ts): Deterministic Compose Spec, Podman Quadlets, `podman generate kube`, and Kubernetes / `helm template` importers (`detectInfraFormat`, `importInfrastructure`).
-- [packages/fossflow-core/src/layout.ts](./packages/fossflow-core/src/layout.ts): Semantic layout helpers (`placeInZone`, `placeRelativeTo`, `autoLayout`).
-- [packages/fossflow-core/src/viewHierarchy.ts](./packages/fossflow-core/src/viewHierarchy.ts): Hierarchical drill-down view helpers (`getViewBreadcrumbs`, `getChildViews`, `getViewDepth`, `wouldCreateViewCycle`, `inferViewTransitionDirection`).
-- [packages/fossflow-core/src/validation.ts](./packages/fossflow-core/src/validation.ts): Schema and referential integrity validator (`validateDiagram`).
+- [schemas/diagram.v2.schema.json](./schemas/diagram.v2.schema.json): Generated JSON Schema for Draftcube v2 `DiagramDocument` validation and LLM structured outputs.
+- [packages/draftcube-core/src/schema/diagram.ts](./packages/draftcube-core/src/schema/diagram.ts): Zod v4 v2 schema (`diagramDocumentSchema`, `safeIdSchema`, `DEFAULT_COLORS`, `exportDiagramJsonSchema`).
+- [packages/draftcube-core/src/contracts.ts](./packages/draftcube-core/src/contracts.ts): `DiagramCommand` union, `ValidationIssue`, `LayoutStrategy`, `SvgExportOptions`, and WebSocket sync event types.
+- [packages/draftcube-core/src/catalog/defaultIcons.ts](./packages/draftcube-core/src/catalog/defaultIcons.ts): Built-in MIT `CORE_ICONS` catalog (`18` `core:*` icon IDs) and `searchCoreIcons`.
+- [packages/draftcube-core/src/templates.ts](./packages/draftcube-core/src/templates.ts): Starter templates (`microservices`, `kubernetes-cluster`, `event-driven-pipeline`, `ai-rag-stack`).
+- [packages/draftcube-core/src/importers/index.ts](./packages/draftcube-core/src/importers/index.ts): Deterministic Compose Spec, Podman Quadlets, `podman generate kube`, and Kubernetes / `helm template` importers (`detectInfraFormat`, `importInfrastructure`).
+- [packages/draftcube-core/src/layout.ts](./packages/draftcube-core/src/layout.ts): Semantic layout helpers (`placeInZone`, `placeRelativeTo`, `autoLayout`).
+- [packages/draftcube-core/src/viewHierarchy.ts](./packages/draftcube-core/src/viewHierarchy.ts): Hierarchical drill-down view helpers (`getViewBreadcrumbs`, `getChildViews`, `getViewDepth`, `wouldCreateViewCycle`, `inferViewTransitionDirection`).
+- [packages/draftcube-core/src/validation.ts](./packages/draftcube-core/src/validation.ts): Schema and referential integrity validator (`validateDiagram`).
 
 ## MCP Server & Agent Skill
 
-- [skills/fossflow-architect/SKILL.md](./skills/fossflow-architect/SKILL.md): Agent Skill instructions for designing, validating, and polishing FossFLOW diagrams.
-- [packages/fossflow-mcp/src/server.ts](./packages/fossflow-mcp/src/server.ts): Native `@modelcontextprotocol/sdk` server registration for tools, resources, and prompts.
-- [packages/fossflow-mcp/src/cli.ts](./packages/fossflow-mcp/src/cli.ts): `stdio` MCP entrypoint (`FOSSFLOW_SERVER_URL` live server sync or `FOSSFLOW_DATA_DIR` local directory mode).
-- [packages/fossflow-mcp/src/httpHandler.ts](./packages/fossflow-mcp/src/httpHandler.ts): Stateless Web Standard Streamable HTTP `/mcp` handler mounted by `@fossflow/server`.
-- [packages/fossflow-mcp/src/backend.ts](./packages/fossflow-mcp/src/backend.ts): `LocalDirectoryBackend` and `RemoteServerBackend` persistence drivers.
+- [skills/draftcube-architect/SKILL.md](./skills/draftcube-architect/SKILL.md): Agent Skill instructions for designing, validating, and polishing Draftcube diagrams.
+- [packages/draftcube-mcp/src/server.ts](./packages/draftcube-mcp/src/server.ts): Native `@modelcontextprotocol/sdk` server registration for tools, resources, and prompts.
+- [packages/draftcube-mcp/src/cli.ts](./packages/draftcube-mcp/src/cli.ts): `stdio` MCP entrypoint (`DRAFTCUBE_SERVER_URL` live server sync or `DRAFTCUBE_DATA_DIR` local directory mode).
+- [packages/draftcube-mcp/src/httpHandler.ts](./packages/draftcube-mcp/src/httpHandler.ts): Stateless Web Standard Streamable HTTP `/mcp` handler mounted by `@draftcube/server`.
+- [packages/draftcube-mcp/src/backend.ts](./packages/draftcube-mcp/src/backend.ts): `LocalDirectoryBackend` and `RemoteServerBackend` persistence drivers.
 
 ## Architecture
 
-- [packages/fossflow-core/src/index.ts](./packages/fossflow-core/src/index.ts): Headless core public exports (commands, geometry, A* pathfinder, SVG exporter, templates, validation).
-- [packages/fossflow-server/src/app.ts](./packages/fossflow-server/src/app.ts): Hono HTTP API, static SPA server, Bearer auth, WebSocket live sync rooms, and `/mcp` mount.
-- [packages/fossflow-app/package.json](./packages/fossflow-app/package.json): Browser studio SPA built with React, Tailwind CSS v4, Radix UI, Lucide, and Zustand.
+- [packages/draftcube-core/src/index.ts](./packages/draftcube-core/src/index.ts): Headless core public exports (commands, geometry, A* pathfinder, SVG exporter, templates, validation).
+- [packages/draftcube-server/src/app.ts](./packages/draftcube-server/src/app.ts): Hono HTTP API, static SPA server, Bearer auth, WebSocket live sync rooms, and `/mcp` mount.
+- [packages/draftcube-app/package.json](./packages/draftcube-app/package.json): Browser studio SPA built with React, Tailwind CSS v4, Radix UI, Lucide, and Zustand.
