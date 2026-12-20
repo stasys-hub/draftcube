@@ -25,6 +25,9 @@ export type ThemeMode = 'dark' | 'light';
 
 export type EmptyDragBehavior = 'marquee' | 'pan';
 
+/** Controls whether wheel/trackpad scroll events auto-detect, pan, or zoom the canvas. */
+export type WheelBehavior = 'auto' | 'trackpad' | 'mouse';
+
 export type SyncMode = 'local' | 'server-connected' | 'server-syncing' | 'server-offline';
 
 /**
@@ -54,6 +57,7 @@ export interface EditorSettings {
   projectFlatIcons: boolean;
   showNodeDescriptions: boolean;
   emptyDragBehavior: EmptyDragBehavior;
+  wheelBehavior: WheelBehavior;
   sidebarCollapsed: boolean;
 }
 

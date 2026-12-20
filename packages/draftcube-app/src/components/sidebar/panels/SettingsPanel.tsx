@@ -2,12 +2,24 @@ import { FileText, Grid3x3, Hand, Layers, Moon, MousePointer2, Sun } from 'lucid
 import { SectionLabel, SegmentedControl, Separator, Switch } from '@/components/ui/primitives';
 import { cn } from '@/lib/cn';
 import { useEditorStore } from '@/store/editorStore';
-import type { ThemeMode } from '@/types/editor';
+import type { ThemeMode, WheelBehavior } from '@/types/editor';
 
 const THEME_OPTIONS = [
   { value: 'dark' as ThemeMode, label: 'Dark', icon: <Moon className="h-3.5 w-3.5" /> },
   { value: 'light' as ThemeMode, label: 'Light', icon: <Sun className="h-3.5 w-3.5" /> }
 ] as const;
+
+const WHEEL_BEHAVIOR_OPTIONS = [
+  { value: 'auto' as WheelBehavior, label: 'Auto' },
+  { value: 'trackpad' as WheelBehavior, label: 'Trackpad' },
+  { value: 'mouse' as WheelBehavior, label: 'Mouse' }
+] as const;
+
+const WHEEL_BEHAVIOR_HINTS: Readonly<Record<WheelBehavior, string>> = {
+  auto: 'Two-finger swipe pans; pinch or mouse wheel zooms',
+  trackpad: 'Two-finger swipe pans; pinch or ⌘/Ctrl+scroll zooms',
+  mouse: 'Scroll wheel zooms to cursor; Space+drag or middle-drag pans'
+};
 
 /**
  * Workspace appearance and canvas interaction preferences panel.
@@ -83,6 +95,22 @@ export const SettingsPanel = () => {
           onCheckedChange={(showNodeDescriptions) => updateSettings({ showNodeDescriptions })}
           ariaLabel="Show Node Descriptions"
         />
+      </div>
+
+      <Separator />
+
+      {/* Trackpad & scroll wheel navigation behavior */}
+      <div className="flex flex-col gap-1.5">
+        <SectionLabel>Scroll & Trackpad</SectionLabel>
+        <SegmentedControl
+          ariaLabel="Scroll & Trackpad"
+          options={WHEEL_BEHAVIOR_OPTIONS}
+          value={settings.wheelBehavior}
+          onValueChange={(wheelBehavior) => updateSettings({ wheelBehavior })}
+        />
+        <p className="text-[11px] text-[var(--text-muted)]">
+          {WHEEL_BEHAVIOR_HINTS[settings.wheelBehavior]}
+        </p>
       </div>
 
       <Separator />

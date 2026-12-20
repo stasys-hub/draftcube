@@ -83,6 +83,7 @@ const DEFAULT_SETTINGS: EditorSettings = {
   projectFlatIcons: true,
   showNodeDescriptions: true,
   emptyDragBehavior: 'marquee',
+  wheelBehavior: 'auto',
   sidebarCollapsed: false
 };
 
@@ -347,6 +348,10 @@ const loadStoredSettings = (): EditorSettings => {
       showNodeDescriptions:
         typeof parsed.showNodeDescriptions === 'boolean' ? parsed.showNodeDescriptions : true,
       emptyDragBehavior: parsed.emptyDragBehavior === 'pan' ? 'pan' : 'marquee',
+      wheelBehavior:
+        parsed.wheelBehavior === 'trackpad' || parsed.wheelBehavior === 'mouse'
+          ? parsed.wheelBehavior
+          : 'auto',
       sidebarCollapsed:
         typeof parsed.sidebarCollapsed === 'boolean' ? parsed.sidebarCollapsed : false
     };

@@ -26,9 +26,10 @@ const LEFT_COLUMN: readonly ShortcutGroup[] = [
   {
     title: 'Navigation',
     entries: [
+      { keys: 'Two-Finger Swipe', description: 'Pan canvas (Trackpad)' },
+      { keys: 'Pinch / Scroll', description: 'Zoom to cursor' },
       { keys: 'Space + Drag', description: 'Temporary pan' },
       { keys: 'Middle Drag', description: 'Pan canvas' },
-      { keys: 'Scroll / Pinch', description: 'Zoom to cursor' },
       { keys: 'Enter', description: 'Zoom into linked detail view' },
       { keys: 'Alt + ↑', description: 'Zoom out to parent view' }
     ]

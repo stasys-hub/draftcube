@@ -9,7 +9,7 @@ import {
   screenToIso,
   type ViewNode
 } from '@draftcube/core';
-import type { ViewportState } from '@/types/editor';
+import type { ViewportState, WheelBehavior } from '@/types/editor';
 
 /** Minimum allowed canvas zoom scale. */
 export const MIN_ZOOM = 0.25;
@@ -584,4 +584,100 @@ export const createElementId = (prefix: string): string => {
   const timePart = Date.now().toString(36);
   const randPart = Math.random().toString(36).slice(2, 7);
   return `${prefix}_${timePart}_${randPart}`;
+};
+
+export interface WheelGestureInput {
+  deltaX: number;
+  deltaY: number;
+  deltaMode: number;
+  ctrlKey: boolean;
+  metaKey: boolean;
+  shiftKey: boolean;
+}
+
+export type WheelGestureAction =
+  | { type: 'zoom'; deltaY: number; isPinch: boolean }
+  | { type: 'pan'; dx: number; dy: number };
+
+const LINE_MODE_PAN_SCALE = 16;
+const PAGE_MODE_PAN_SCALE = 120;
+const MOUSE_WHEEL_NOTCH_MIN_PX = 100;
+const MOUSE_WHEEL_NOTCH_STEP_PX = 20;
+
+const normalizeZero = (value: number): number => (value === 0 ? 0 : value);
+
+const getDeltaModePanScale = (deltaMode: number): number => {
+  if (deltaMode === 1) return LINE_MODE_PAN_SCALE;
+  if (deltaMode === 2) return PAGE_MODE_PAN_SCALE;
+  return 1;
+};
+
+const toPanAction = (input: WheelGestureInput): WheelGestureAction => {
+  const scale = getDeltaModePanScale(input.deltaMode);
+  const scaledX = input.deltaX * scale;
+  const scaledY = input.deltaY * scale;
+
+  if (input.shiftKey && scaledX === 0) {
+    return { type: 'pan', dx: normalizeZero(-scaledY), dy: 0 };
+  }
+  return {
+    type: 'pan',
+    dx: normalizeZero(-scaledX),
+    dy: normalizeZero(-scaledY)
+  };
+};
+
+/**
+ * Classifies a DOM `wheel` event into a canvas pan or zoom action based on the user's
+ * `wheelBehavior` preference (`'auto'`, `'trackpad'`, or `'mouse'`).
+ *
+ * - `ctrlKey` (trackpad pinch on macOS/Windows/Linux) and `metaKey` (`⌘ + Scroll`) always zoom.
+ * - `'auto'` detects two-finger trackpad swipes (horizontal motion, fractional deltas, small
+ *   pixel steps, or active momentum tail) as pan, while discrete mouse wheel ticks zoom.
+ *
+ * @param input - Subset of `WheelEvent` fields describing the gesture.
+ * @param mode - Active `wheelBehavior` preference.
+ * @param options - Optional gesture-session state (`isTrackpadPanActive` preserves pan through momentum).
+ * @returns Classified pan delta or zoom action.
+ */
+export const classifyWheelGesture = (
+  input: WheelGestureInput,
+  mode: WheelBehavior,
+  options: { isTrackpadPanActive?: boolean } = {}
+): WheelGestureAction => {
+  if (input.ctrlKey || input.metaKey) {
+    return { type: 'zoom', deltaY: input.deltaY, isPinch: input.ctrlKey };
+  }
+
+  if (mode === 'mouse') {
+    return { type: 'zoom', deltaY: input.deltaY, isPinch: false };
+  }
+
+  if (mode === 'trackpad') {
+    return toPanAction(input);
+  }
+
+  // Auto mode: keep momentum frames panning if a trackpad swipe is already in progress.
+  if (options.isTrackpadPanActive) {
+    return toPanAction(input);
+  }
+
+  // Firefox line/page wheel events come from discrete mouse wheels.
+  if (input.deltaMode !== 0) {
+    return { type: 'zoom', deltaY: input.deltaY, isPinch: false };
+  }
+
+  // Classic notched mouse wheel (e.g. 100 / 120 / 240 px vertical-only integer ticks).
+  const absY = Math.abs(input.deltaY);
+  const isDiscreteMouseNotch =
+    input.deltaX === 0 &&
+    Number.isInteger(input.deltaY) &&
+    absY >= MOUSE_WHEEL_NOTCH_MIN_PX &&
+    absY % MOUSE_WHEEL_NOTCH_STEP_PX === 0;
+
+  if (isDiscreteMouseNotch) {
+    return { type: 'zoom', deltaY: input.deltaY, isPinch: false };
+  }
+
+  return toPanAction(input);
 };
