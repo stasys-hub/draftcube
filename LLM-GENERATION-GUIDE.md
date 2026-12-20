@@ -31,7 +31,8 @@ A Draftcube v2 `DiagramDocument` separates shared component definitions (`items`
 | `description` | `string` | No | Optional diagram summary. |
 | `colors` | `Array<{ id, value }>` | No (defaults to `[]`) | Palette entries referenced by `id` in zones/connectors. |
 | `customIcons` | `Array<CustomIcon>` | No (defaults to `[]`) | Custom SVG/image assets (`id`, `name`, `url`, `isIsometric`, `collection`). |
-| `items` | `Array<NodeItem>` | No (defaults to `[]`) | Shared catalog of diagram components (`id`, `name`, `icon`, `description`, `tags`). |
+| `overlays` | `Array<OverlayNetwork>` | No (defaults to `[]`) | Optional mesh overlay definitions (`id`, `name`, `color?`, `cidr?`) referenced by `items[].overlays`. |
+| `items` | `Array<NodeItem>` | No (defaults to `[]`) | Shared catalog of diagram components (`id`, `name`, `icon`, `description`, `tags`, optional `ip`, `subtitle`, `overlays`). |
 | `views` | `Array<DiagramView>` | Yes (`minItems: 1`) | One or more canvas views (`id`, `name`, `description`, `items`, `zones`, `connectors`, `textBoxes`). |
 
 ### Default Palette IDs
@@ -50,13 +51,16 @@ Newly created diagrams include these 6 color IDs in `colors` (zones and connecto
 - **View Nodes (`views[].items`)**: `{ "id": "<item-id>", "tile": { "x": 3, "y": 4 }, "labelHeight": 90 }`
   - `tile`: Integer isometric grid coordinates (`x`, `y`). Never place two nodes on the same tile in the same view.
   - `labelHeight` (optional, `0`–`400`): Lifts the node's label pill above the icon with a dotted callout line—use `60`–`180` on crowded or diagonally stacked nodes so labels never overlap neighboring icons.
-- **Zones (`views[].zones`)**: `{ "id": "zone-id", "from": { "x": 0, "y": 0 }, "to": { "x": 4, "y": 6 }, "color": "blue", "label": "Services" }`
+- **Zones (`views[].zones`)**: `{ "id": "zone-id", "from": { "x": 0, "y": 0 }, "to": { "x": 4, "y": 6 }, "color": "blue", "label": "Services", "network": { "vlanId": 20, "cidr": "10.10.20.0/24", "gateway": "10.10.20.1", "note": "Isolated" } }`
   - Use integer bounds with at least 1 tile of padding around enclosed nodes and concise 1–3 word labels.
+  - `network` (optional): Turns a zone into a network/subnet segment (`cidr`, `vlanId` `1`–`4094`, `gateway`, `note`) rendered along the lower-right isometric edge.
 - **Connectors (`views[].connectors`)**:
   - `anchors`: At least 2 entries, e.g. `[{ "id": "c1_src", "ref": { "item": "node-a" } }, { "id": "c1_dst", "ref": { "item": "node-b" } }]`. Intermediate waypoints use `{ "id": "c1_wp_0", "ref": { "tile": { "x": 5, "y": 2 } } }`.
   - `style`: `"SOLID"` (sync requests/data), `"DASHED"` (async events/queues), or `"DOTTED"` (telemetry/observability).
   - `direction`: `"FORWARD"` (default), `"BACKWARD"`, `"BIDIRECTIONAL"`, or `"NONE"`.
   - `width`: `1`–`40` (default `10`).
+  - `category` (optional): `"network"`, `"tunnel"`, `"wireless"`, `"power"`, `"storage"`, or `"mgmt"` for link layer filtering.
+  - `speed` (optional): Compact speed/trunk tag (e.g., `"10G"`, `"2×2.5G"`) displayed in the connector label pill.
 - **Text Boxes (`views[].textBoxes`)**: `{ "id": "tb-1", "tile": { "x": 2, "y": 8 }, "content": "Note text", "fontSize": 16, "orientation": "X" }` (`orientation`: `"X"` or `"Y"`).
 
 ---

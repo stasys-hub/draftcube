@@ -141,9 +141,9 @@ Draftcube ships a dedicated Agent Skill at [`skills/draftcube-architect/SKILL.md
 
 ## MCP Reference
 
-`@draftcube/mcp` exposes **19 tools**, **4 resources**, and **2 prompts**.
+`@draftcube/mcp` exposes **20 tools**, **4 resources**, and **2 prompts**.
 
-### Tools (19)
+### Tools (20)
 
 | Tool | Category | Purpose |
 | --- | --- | --- |
@@ -155,9 +155,10 @@ Draftcube ships a dedicated Agent Skill at [`skills/draftcube-architect/SKILL.md
 | `list_templates` | Templates | List built-in starter architecture templates (`microservices`, `kubernetes-cluster`, `event-driven-pipeline`, `ai-rag-stack`). |
 | `apply_template` | Templates | Populate a diagram or target view from a starter template with collision-free coordinates and isolated IDs. |
 | `manage_view` | Views | Create, rename, duplicate, or remove views in a multi-view diagram (`System Overview`, `Network & Security`, `Data Flow`), with optional `parentViewId` for hierarchical drill-down views (`ADR-0013`). |
-| `upsert_zone` | Authoring | Create or update a named bounding zone (`from`, `to`, optional `color`, `label`, and `linkedViewId` for zoom-in drill-down) in a view. |
-| `upsert_node` | Authoring | Create or update a node using explicit `tile`, semantic `zoneId` (`placeInZone`), or `relativeTo` (`north`/`south`/`east`/`west`), plus optional `labelHeight` (`0`–`400`), `iconScale`, and `linkedViewId` for zoom-in drill-down. |
-| `connect_nodes` | Authoring | Connect two nodes with optional `waypoints`, `style` (`SOLID`, `DASHED`, `DOTTED`), `direction` (`FORWARD`, `BACKWARD`, `BIDIRECTIONAL`, `NONE`), `color`, `width`, `description`, `labelPosition` (`0`–`1`), and `animated` (`true` for flowing dashes). |
+| `manage_overlay` | Network | Create, update, or remove document-level overlay networks (`id`, `name`, optional `color`, `cidr`). Removing an overlay clears references from all nodes. |
+| `upsert_zone` | Authoring | Create or update a named bounding zone (`from`, `to`, optional `color`, `label`, `linkedViewId` for zoom-in drill-down, and `network`: `{ cidr?, vlanId?, gateway?, note? } \| null`) in a view. |
+| `upsert_node` | Authoring | Create or update a node using explicit `tile`, semantic `zoneId` (`placeInZone`), or `relativeTo` (`north`/`south`/`east`/`west`), plus optional `ip`, `subtitle`, `overlays` (`null` to clear), `labelHeight` (`0`–`400`), `iconScale`, and `linkedViewId` for zoom-in drill-down. |
+| `connect_nodes` | Authoring | Connect two nodes with optional `waypoints`, `style` (`SOLID`, `DASHED`, `DOTTED`), `direction` (`FORWARD`, `BACKWARD`, `BIDIRECTIONAL`, `NONE`), `color`, `width`, `description`, `labelPosition` (`0`–`1`), `animated` (`true` for flowing dashes), `category` (`network`, `tunnel`, `wireless`, `power`, `storage`, `mgmt`), and `speed` (`null` to clear). |
 | `upsert_textbox` | Authoring | Create or update an isometric text callout box (`tile`, `content`, `fontSize`, `orientation`: `X` or `Y`). |
 | `upsert_custom_icon` | Assets | Register or update a custom SVG icon (`id`, `name`, `svg`, optional `isIsometric`) on a diagram after strict `<svg` and XSS script/event-handler validation. |
 | `remove_elements` | Authoring | Remove nodes (plus cascading attached connectors), zones, connectors, or text boxes from a view. |
