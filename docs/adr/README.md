@@ -26,6 +26,7 @@ This directory tracks all significant architectural, tooling, licensing, UI, and
 | [ADR-0012](./0012-mermaid-isometric-import-and-export.md) | Mermaid Isometric Importer and Exporter | Proposed | 2026-12-17 |
 | [ADR-0013](./0013-hierarchical-drill-down-views.md) | Hierarchical Drill-Down Views (Zoom-In / Zoom-Out) | Accepted | 2026-12-17 |
 | [ADR-0014](./0014-rebrand-and-decouple-to-draftcube.md) | Rebrand and Decouple to Draftcube | Accepted | 2026-12-17 |
+| [ADR-0015](./0015-network-zones-and-link-layers.md) | Network Zones, Node IP Metadata, Link Categories, and Overlay Dots | Accepted | 2026-12-20 |
 
 ## Creating a New ADR
 
