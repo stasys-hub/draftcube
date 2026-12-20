@@ -39,7 +39,7 @@ export interface ResolvedConnectorLabel {
 }
 
 /** Default vertical height (in pixels) of a connector label pill. */
-export const CONNECTOR_LABEL_HEIGHT = 20;
+export const CONNECTOR_LABEL_HEIGHT = 17;
 
 const LABEL_COLLISION_PAD = 3;
 const OBSTACLE_COLLISION_PAD = 2;
@@ -53,7 +53,7 @@ const AUTO_CANDIDATE_POSITIONS = [0.5, 0.36, 0.64, 0.28, 0.72, 0.43, 0.57, 0.2, 
  * @returns Pill width in pixels.
  */
 export const estimateConnectorLabelWidth = (text: string): number =>
-  Math.max(44, text.length * 6.8 + 16);
+  Math.max(38, text.length * 6.0 + 12);
 
 const interpolatePolyline = (
   points: readonly ScreenPoint[],

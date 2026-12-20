@@ -700,9 +700,12 @@ export const exportDiagramToSvg = (
           textY = -7;
           break;
       }
-      const halfApproxLen = networkBadge.length * 3.3 + 8;
-      const topLocalY = textY - 10;
-      const bottomLocalY = textY + 3;
+      const pillWidth = networkBadge.length * 6.6 + 14;
+      const pillHeight = 15;
+      const pillY = textY - 11;
+      const halfApproxLen = pillWidth / 2 + 1;
+      const topLocalY = pillY - 1;
+      const bottomLocalY = pillY + pillHeight + 1;
       for (const lx of [-halfApproxLen, halfApproxLen]) {
         for (const ly of [topLocalY, bottomLocalY]) {
           includePoint(acc, midX + a * lx + c * ly, midY + b * lx + d * ly);
@@ -710,6 +713,7 @@ export const exportDiagramToSvg = (
       }
       networkBadgeSvg =
         `<g class="zone-network-badge" data-network-badge="${escapeXml(networkBadge)}" transform="matrix(${a}, ${b}, ${c}, ${d}, ${fmt(midX)}, ${fmt(midY)})">` +
+        `<rect x="${fmt(-pillWidth / 2)}" y="${fmt(pillY)}" width="${fmt(pillWidth)}" height="${pillHeight}" rx="4" fill="${escapeXml(palette.labelBg)}" fill-opacity="0.78" stroke="${escapeXml(zoneColor)}" stroke-opacity="0.35" stroke-width="0.9" />` +
         `<text x="0" y="${textY}" text-anchor="middle" data-badge-edge="${edge}" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" font-weight="600" letter-spacing="0.02em" fill="${escapeXml(zoneColor)}">${escapeXml(networkBadge)}</text>` +
         '</g>';
     }
@@ -1106,8 +1110,8 @@ export const exportDiagramToSvg = (
     includePoint(acc, point.x + width / 2, point.y + height / 2 + 2);
     connectorLabelMarkup.push(
       `<g class="connector-label" data-connector-id="${escapeXml(resolved.id)}" data-label-position="${fmt(position)}">` +
-        `<rect x="${fmt(point.x - width / 2)}" y="${fmt(point.y - height / 2)}" width="${fmt(width)}" height="${fmt(height)}" rx="10" fill="${escapeXml(palette.labelBg)}" stroke="${escapeXml(meta.color)}" stroke-width="1" />` +
-        `<text x="${fmt(point.x)}" y="${fmt(point.y + 4)}" text-anchor="middle" font-family="system-ui, -apple-system, sans-serif" font-size="10.5" font-weight="500" fill="${escapeXml(palette.textPrimary)}">${escapeXml(meta.text)}</text>` +
+        `<rect x="${fmt(point.x - width / 2)}" y="${fmt(point.y - height / 2)}" width="${fmt(width)}" height="${fmt(height)}" rx="8.5" fill="${escapeXml(palette.labelBg)}" stroke="${escapeXml(meta.color)}" stroke-width="1" />` +
+        `<text x="${fmt(point.x)}" y="${fmt(point.y + 3.5)}" text-anchor="middle" font-family="system-ui, -apple-system, sans-serif" font-size="10" font-weight="500" fill="${escapeXml(palette.textPrimary)}">${escapeXml(meta.text)}</text>` +
         '</g>'
     );
   }

@@ -871,42 +871,42 @@ const TEMPLATE_BLUEPRINTS: readonly TemplateBlueprint[] = [
         id: 'zone-core-mgmt',
         label: 'Core & Mgmt',
         color: 'slate',
-        from: { x: 0, y: 1 },
-        to: { x: 6, y: 7 },
+        from: { x: 0, y: 0 },
+        to: { x: 7, y: 7 },
         network: {
           vlanId: 10,
           cidr: '10.10.10.0/24',
           gateway: '10.10.10.1',
           note: 'Router, switching & IPMI management plane',
-          badgeEdge: 'bottom-right'
+          badgeEdge: 'top-left'
         }
       },
       {
         id: 'zone-servers',
         label: 'Servers & Lab',
         color: 'blue',
-        from: { x: 8, y: 0 },
-        to: { x: 14, y: 7 },
+        from: { x: 11, y: 0 },
+        to: { x: 19, y: 7 },
         network: {
           vlanId: 20,
           cidr: '10.10.20.0/24',
           gateway: '10.10.20.1',
           note: 'Hypervisors, NAS & self-hosted services',
-          badgeEdge: 'bottom-left'
+          badgeEdge: 'bottom-right'
         }
       },
       {
         id: 'zone-iot-dmz',
         label: 'IoT & DMZ',
         color: 'amber',
-        from: { x: 4, y: 9 },
-        to: { x: 12, y: 13 },
+        from: { x: 3, y: 11 },
+        to: { x: 15, y: 16 },
         network: {
           vlanId: 30,
           cidr: '10.10.30.0/24',
           gateway: '10.10.30.1',
           note: 'Isolated wireless, cameras & home automation',
-          badgeEdge: 'top-right'
+          badgeEdge: 'bottom-left'
         }
       }
     ],
@@ -918,9 +918,8 @@ const TEMPLATE_BLUEPRINTS: readonly TemplateBlueprint[] = [
         description: 'Inter-VLAN routing, firewall & WireGuard',
         tags: ['network', 'security'],
         ip: '10.10.10.1',
-        subtitle: 'OPNsense',
         overlays: ['tailscale', 'wireguard'],
-        tile: { x: 1, y: 2 }
+        tile: { x: 2, y: 2 }
       },
       {
         id: 'core-switch',
@@ -929,8 +928,7 @@ const TEMPLATE_BLUEPRINTS: readonly TemplateBlueprint[] = [
         description: 'Managed L3 PoE+ & SFP+ aggregation switch',
         tags: ['network', 'switching'],
         ip: '10.10.10.2',
-        subtitle: 'Core Switch',
-        tile: { x: 4, y: 2 }
+        tile: { x: 5, y: 2 }
       },
       {
         id: 'ups',
@@ -939,8 +937,8 @@ const TEMPLATE_BLUEPRINTS: readonly TemplateBlueprint[] = [
         description: 'Battery backup with NUT shutdown server',
         tags: ['power', 'infra'],
         ip: '10.10.10.5',
-        subtitle: 'UPS 1500VA',
-        tile: { x: 1, y: 5 }
+        subtitle: '1500VA',
+        tile: { x: 2, y: 5 }
       },
       {
         id: 'ipmi-mgmt',
@@ -951,7 +949,7 @@ const TEMPLATE_BLUEPRINTS: readonly TemplateBlueprint[] = [
         ip: '10.10.10.10',
         subtitle: 'IPMI / PiKVM',
         overlays: ['tailscale'],
-        tile: { x: 4, y: 5 }
+        tile: { x: 5, y: 5 }
       },
       {
         id: 'proxmox',
@@ -960,9 +958,8 @@ const TEMPLATE_BLUEPRINTS: readonly TemplateBlueprint[] = [
         description: 'KVM hypervisor running lab VMs & LXC',
         tags: ['compute', 'virtualization'],
         ip: '10.10.20.10',
-        subtitle: 'Proxmox VE',
         overlays: ['tailscale', 'wireguard'],
-        tile: { x: 9, y: 2 }
+        tile: { x: 13, y: 2 }
       },
       {
         id: 'truenas',
@@ -971,9 +968,8 @@ const TEMPLATE_BLUEPRINTS: readonly TemplateBlueprint[] = [
         description: 'ZFS RAIDZ2 array serving NFS & SMB',
         tags: ['storage', 'nas'],
         ip: '10.10.20.20',
-        subtitle: 'TrueNAS',
         overlays: ['tailscale'],
-        tile: { x: 13, y: 2 }
+        tile: { x: 17, y: 2 }
       },
       {
         id: 'app-host',
@@ -984,7 +980,7 @@ const TEMPLATE_BLUEPRINTS: readonly TemplateBlueprint[] = [
         ip: '10.10.20.30',
         subtitle: 'Docker / Caddy',
         overlays: ['tailscale'],
-        tile: { x: 9, y: 5 }
+        tile: { x: 13, y: 5 }
       },
       {
         id: 'postgres-lab',
@@ -994,28 +990,7 @@ const TEMPLATE_BLUEPRINTS: readonly TemplateBlueprint[] = [
         tags: ['data', 'sql'],
         ip: '10.10.20.40',
         subtitle: 'PostgreSQL 16',
-        tile: { x: 13, y: 5 }
-      },
-      {
-        id: 'wifi-ap',
-        name: 'Wi-Fi 6E AP',
-        icon: 'core:gateway',
-        description: 'Ceiling AP broadcasting isolated IoT SSID',
-        tags: ['wireless', 'network'],
-        ip: '10.10.30.2',
-        subtitle: 'UniFi U6-Ent',
-        tile: { x: 5, y: 11 }
-      },
-      {
-        id: 'home-assistant',
-        name: 'Home Assistant',
-        icon: 'core:worker',
-        description: 'Local smart-home automation & Zigbee bridge',
-        tags: ['iot', 'automation'],
-        ip: '10.10.30.10',
-        subtitle: 'Home Assistant',
-        overlays: ['tailscale'],
-        tile: { x: 8, y: 11 }
+        tile: { x: 17, y: 5 }
       },
       {
         id: 'dmz-proxy',
@@ -1026,7 +1001,27 @@ const TEMPLATE_BLUEPRINTS: readonly TemplateBlueprint[] = [
         ip: '10.10.30.20',
         subtitle: 'WireGuard Edge',
         overlays: ['wireguard'],
-        tile: { x: 11, y: 11 }
+        tile: { x: 5, y: 13 }
+      },
+      {
+        id: 'wifi-ap',
+        name: 'Wi-Fi 6E AP',
+        icon: 'core:gateway',
+        description: 'Ceiling AP broadcasting isolated IoT SSID',
+        tags: ['wireless', 'network'],
+        ip: '10.10.30.2',
+        subtitle: 'UniFi U6-Ent',
+        tile: { x: 9, y: 13 }
+      },
+      {
+        id: 'home-assistant',
+        name: 'Home Assistant',
+        icon: 'core:worker',
+        description: 'Local smart-home automation & Zigbee bridge',
+        tags: ['iot', 'automation'],
+        ip: '10.10.30.10',
+        overlays: ['tailscale'],
+        tile: { x: 13, y: 13 }
       }
     ],
     connectors: [
@@ -1043,7 +1038,7 @@ const TEMPLATE_BLUEPRINTS: readonly TemplateBlueprint[] = [
         id: 'conn-switch-proxmox',
         sourceItemId: 'core-switch',
         targetItemId: 'proxmox',
-        description: 'LACP Bond',
+        description: 'LACP',
         category: 'network',
         speed: '2×2.5G',
         color: 'blue',
@@ -1053,7 +1048,6 @@ const TEMPLATE_BLUEPRINTS: readonly TemplateBlueprint[] = [
         id: 'conn-switch-truenas',
         sourceItemId: 'core-switch',
         targetItemId: 'truenas',
-        description: 'Uplink',
         category: 'network',
         speed: '10G SFP+',
         color: 'blue'
@@ -1062,7 +1056,6 @@ const TEMPLATE_BLUEPRINTS: readonly TemplateBlueprint[] = [
         id: 'conn-proxmox-truenas',
         sourceItemId: 'proxmox',
         targetItemId: 'truenas',
-        description: 'VM Pool',
         category: 'storage',
         speed: '10G NFS',
         direction: 'BIDIRECTIONAL',
@@ -1081,7 +1074,7 @@ const TEMPLATE_BLUEPRINTS: readonly TemplateBlueprint[] = [
         id: 'conn-app-db',
         sourceItemId: 'app-host',
         targetItemId: 'postgres-lab',
-        description: 'SQL Pool',
+        description: 'SQL',
         category: 'storage',
         speed: '2.5G',
         color: 'emerald'
@@ -1090,7 +1083,6 @@ const TEMPLATE_BLUEPRINTS: readonly TemplateBlueprint[] = [
         id: 'conn-router-dmz',
         sourceItemId: 'router',
         targetItemId: 'dmz-proxy',
-        description: 'S2S VPN',
         category: 'tunnel',
         speed: 'WireGuard',
         style: 'DASHED',
@@ -1101,7 +1093,6 @@ const TEMPLATE_BLUEPRINTS: readonly TemplateBlueprint[] = [
         id: 'conn-ipmi-proxmox',
         sourceItemId: 'ipmi-mgmt',
         targetItemId: 'proxmox',
-        description: 'Out-of-Band',
         category: 'mgmt',
         speed: 'IPMI',
         style: 'DASHED',
@@ -1111,7 +1102,6 @@ const TEMPLATE_BLUEPRINTS: readonly TemplateBlueprint[] = [
         id: 'conn-ipmi-truenas',
         sourceItemId: 'ipmi-mgmt',
         targetItemId: 'truenas',
-        description: 'BMC',
         category: 'mgmt',
         speed: 'IPMI',
         style: 'DASHED',
@@ -1121,7 +1111,6 @@ const TEMPLATE_BLUEPRINTS: readonly TemplateBlueprint[] = [
         id: 'conn-ups-switch',
         sourceItemId: 'ups',
         targetItemId: 'core-switch',
-        description: 'Battery',
         category: 'power',
         speed: 'UPS',
         style: 'DOTTED',
@@ -1131,7 +1120,6 @@ const TEMPLATE_BLUEPRINTS: readonly TemplateBlueprint[] = [
         id: 'conn-ups-proxmox',
         sourceItemId: 'ups',
         targetItemId: 'proxmox',
-        description: 'NUT Power',
         category: 'power',
         speed: 'UPS',
         style: 'DOTTED',
@@ -1141,7 +1129,7 @@ const TEMPLATE_BLUEPRINTS: readonly TemplateBlueprint[] = [
         id: 'conn-switch-wifi',
         sourceItemId: 'core-switch',
         targetItemId: 'wifi-ap',
-        description: 'PoE+ Trunk',
+        description: 'PoE+',
         category: 'network',
         speed: '2.5G',
         color: 'blue'
@@ -1150,7 +1138,6 @@ const TEMPLATE_BLUEPRINTS: readonly TemplateBlueprint[] = [
         id: 'conn-wifi-ha',
         sourceItemId: 'wifi-ap',
         targetItemId: 'home-assistant',
-        description: 'IoT SSID',
         category: 'wireless',
         speed: 'Wi-Fi 6E',
         style: 'DOTTED',

@@ -78,12 +78,45 @@ describe('starter templates', () => {
     const view = doc.views[0];
     expect(view?.zones).toHaveLength(3);
     const badgeEdges = new Set(view?.zones.map((z) => z.network?.badgeEdge));
-    expect(badgeEdges).toEqual(new Set(['bottom-right', 'bottom-left', 'top-right']));
+    expect(badgeEdges).toEqual(new Set(['top-left', 'bottom-right', 'bottom-left']));
     expect(
       view?.zones.every((z) => z.network?.vlanId && z.network?.cidr && z.network?.gateway)
     ).toBe(true);
 
-    expect(doc.items.every((item) => Boolean(item.ip && item.subtitle))).toBe(true);
+    // Every zone keeps nodes >= 3 tiles apart (Chebyshev distance).
+    for (const zone of view?.zones ?? []) {
+      const members = (view?.items ?? []).filter((n) => isTileInsideZone(n.tile, zone));
+      for (let i = 0; i < members.length; i += 1) {
+        for (let j = i + 1; j < members.length; j += 1) {
+          const a = members[i];
+          const b = members[j];
+          if (!a || !b) continue;
+          const dist = Math.max(Math.abs(a.tile.x - b.tile.x), Math.abs(a.tile.y - b.tile.y));
+          expect(dist).toBeGreaterThanOrEqual(3);
+        }
+      }
+    }
+
+    // All zones maintain >= 3 empty corridor tiles between each other.
+    const zones = view?.zones ?? [];
+    for (let i = 0; i < zones.length; i += 1) {
+      for (let j = i + 1; j < zones.length; j += 1) {
+        const a = zones[i];
+        const b = zones[j];
+        if (!a || !b) continue;
+        const gapX = Math.max(a.from.x - b.to.x - 1, b.from.x - a.to.x - 1);
+        const gapY = Math.max(a.from.y - b.to.y - 1, b.from.y - a.to.y - 1);
+        expect(Math.max(gapX, gapY)).toBeGreaterThanOrEqual(3);
+      }
+    }
+
+    expect(doc.items.every((item) => Boolean(item.ip))).toBe(true);
+    // Redundant subtitles duplicating node name are omitted.
+    expect(doc.items.find((i) => i.id === 'router')?.subtitle).toBeUndefined();
+    expect(doc.items.find((i) => i.id === 'home-assistant')?.subtitle).toBeUndefined();
+    expect(doc.items.find((i) => i.id === 'ups')?.subtitle).toBe('1500VA');
+    expect(doc.items.find((i) => i.id === 'ipmi-mgmt')?.subtitle).toBe('IPMI / PiKVM');
+    expect(doc.items.find((i) => i.id === 'postgres-lab')?.subtitle).toBe('PostgreSQL 16');
     expect(doc.items.some((item) => item.overlays?.includes('tailscale'))).toBe(true);
     expect(doc.items.some((item) => item.overlays?.includes('wireguard'))).toBe(true);
 
@@ -122,13 +155,13 @@ describe('starter templates', () => {
 
     const labView = applied.views.find((v) => v.id === 'lab-view');
     expect(labView?.zones.map((z) => z.network?.badgeEdge)).toEqual([
+      'top-left',
       'bottom-right',
-      'bottom-left',
-      'top-right'
+      'bottom-left'
     ]);
     expect(labView?.connectors.every((c) => Boolean(c.category && c.speed))).toBe(true);
     expect(
-      applied.items.some((item) => item.ip === '10.10.20.10' && item.subtitle === 'Proxmox VE')
+      applied.items.some((item) => item.ip === '10.10.20.40' && item.subtitle === 'PostgreSQL 16')
     ).toBe(true);
   });
 });

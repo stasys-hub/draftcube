@@ -486,8 +486,9 @@ services:
       }
     ]);
 
-    const svg = exportDiagramToSvg(document, { theme: 'dark' });
+    const svg = exportDiagramToSvg(document, { theme: 'dark', padding: 48 });
     expect(svg).toContain('class="zone-network-badge"');
+    expect(svg).toContain('fill-opacity="0.78"');
     expect(svg).toContain('VLAN 20 · 10.10.20.0/24');
     expect(svg).toContain('matrix(0.86, -0.43, 0.86, 0.43');
     expect(svg).toContain('class="node-sublabel"');
@@ -499,6 +500,20 @@ services:
     expect(svg).toContain('data-category="storage"');
     expect(svg).toContain('data-speed="10G"');
     expect(svg).toContain('NFS · 10G');
+    expect(svg).toContain('font-size="10"');
+    expect(svg).toContain('rx="8.5"');
+
+    // Verify overlay-legend is anchored in the bottom-left corner of the SVG viewBox.
+    const viewBox = /viewBox="([^"]+)"/.exec(svg)?.[1]?.split(' ').map(Number);
+    const legendRect = /<g class="overlay-legend"><rect x="([^"]+)" y="([^"]+)"/.exec(svg);
+    expect(viewBox).toHaveLength(4);
+    expect(legendRect).not.toBeNull();
+    const [vx = 0, vy = 0, vw = 0, vh = 0] = viewBox ?? [];
+    const legendX = Number(legendRect?.[1]);
+    const legendY = Number(legendRect?.[2]);
+    expect(legendX).toBeCloseTo(vx + 48, 1);
+    expect(legendX).toBeLessThan(vx + vw / 2);
+    expect(legendY).toBeGreaterThan(vy + vh / 2);
   });
 
   it('renders zone network badges upright along all four badgeEdge positions', () => {
