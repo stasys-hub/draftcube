@@ -47,12 +47,14 @@ export function IsometricCanvas() {
   const viewTransition = useEditorStore((s) => s.viewTransition);
   const selection = useEditorStore((s) => s.selection);
   const hoveredNodeId = useEditorStore((s) => s.hoveredNodeId);
+  const hoveredConnectorId = useEditorStore((s) => s.hoveredConnectorId);
   const viewport = useEditorStore((s) => s.viewport);
   const clipboard = useEditorStore((s) => s.clipboard);
   const settings = useEditorStore((s) => s.settings);
   const showNetworkBadges = useEditorStore((s) => s.showNetworkBadges);
   const hiddenConnectorCategories = useEditorStore((s) => s.hiddenConnectorCategories);
   const showOverlays = useEditorStore((s) => s.showOverlays);
+  const connectorLabelMode = useEditorStore((s) => s.connectorLabelMode);
   const presentation = useEditorStore((s) => s.presentation);
   const drillIntoView = useEditorStore((s) => s.drillIntoView);
   const isPresenting = presentation.active;
@@ -462,6 +464,8 @@ export function IsometricCanvas() {
                 showNodeDescriptions={settings.showNodeDescriptions}
                 showNetworkBadges={showNetworkBadges}
                 hiddenConnectorCategories={hiddenConnectorCategories}
+                labelMode={connectorLabelMode}
+                hoveredConnectorId={isPresenting ? null : hoveredConnectorId}
               />
 
               {!isPresenting && (
@@ -554,7 +558,11 @@ export function IsometricCanvas() {
         <aside
           aria-label="Overlay networks legend"
           data-testid="overlay-legend"
-          className="pointer-events-auto fixed bottom-14 right-3 z-20 flex max-w-[320px] flex-wrap items-center gap-x-3 gap-y-1 rounded-xl border border-[var(--border-subtle)] bg-[var(--surface-elevated)]/92 px-2.5 py-1.5 shadow-sm backdrop-blur-md"
+          className={`pointer-events-auto fixed z-20 flex max-w-[320px] flex-wrap items-center gap-x-3 gap-y-1 rounded-xl border border-[var(--border-subtle)] bg-[var(--surface-elevated)]/92 px-2.5 py-1.5 shadow-sm backdrop-blur-md ${
+            isPresenting || settings.sidebarCollapsed
+              ? 'bottom-16 left-3 md:bottom-3'
+              : 'bottom-16 left-3 md:bottom-14 md:left-[280px] lg:left-[300px] 2xl:bottom-3'
+          }`}
         >
           {document.overlays.map((overlay) => {
             const dotColor = resolveDiagramColor(overlay.color, colorMap, '#6366f1');

@@ -41,6 +41,7 @@ import {
 import { sanitizeSvgDataUrl } from '@/services/iconPacks';
 import type {
   ClipboardPayload,
+  ConnectorLabelMode,
   EditorSettings,
   EditorStoreState,
   EditorTool,
@@ -571,6 +572,7 @@ export const useEditorStore = create<EditorStoreState>((set, get) => {
     viewTransition: null,
     selection: { ...EMPTY_SELECTION },
     hoveredNodeId: null,
+    hoveredConnectorId: null,
     viewport: { panX: 0, panY: 0, zoom: 1 },
     clipboard: null,
 
@@ -583,6 +585,7 @@ export const useEditorStore = create<EditorStoreState>((set, get) => {
     showNetworkBadges: true,
     hiddenConnectorCategories: [],
     showOverlays: true,
+    connectorLabelMode: 'compact',
 
     syncMode: 'local',
     serverAvailable: false,
@@ -796,6 +799,7 @@ export const useEditorStore = create<EditorStoreState>((set, get) => {
         motionHint: 'layout',
         selection: { ...EMPTY_SELECTION },
         hoveredNodeId: null,
+        hoveredConnectorId: null,
         validationIssues: validateDiagram(nextDoc),
         lastError: null
       });
@@ -850,6 +854,7 @@ export const useEditorStore = create<EditorStoreState>((set, get) => {
         motionHint: 'layout',
         selection: { ...EMPTY_SELECTION },
         hoveredNodeId: null,
+        hoveredConnectorId: null,
         validationIssues: validateDiagram(nextDoc),
         lastError: null
       });
@@ -1559,7 +1564,8 @@ export const useEditorStore = create<EditorStoreState>((set, get) => {
         motionHint: 'none',
         viewTransition: inferred === 'lateral' ? null : { direction: inferred, seq: nextSeq },
         selection: { ...EMPTY_SELECTION },
-        hoveredNodeId: null
+        hoveredNodeId: null,
+        hoveredConnectorId: null
       });
     },
 
@@ -1604,7 +1610,8 @@ export const useEditorStore = create<EditorStoreState>((set, get) => {
             ? { direction: 'in', seq: nextSeq }
             : null,
         selection: { ...EMPTY_SELECTION },
-        hoveredNodeId: null
+        hoveredNodeId: null,
+        hoveredConnectorId: null
       });
       return newViewId;
     },
@@ -1652,7 +1659,8 @@ export const useEditorStore = create<EditorStoreState>((set, get) => {
           motionHint: 'none',
           viewTransition: parentFallback ? { direction: 'out', seq: nextSeq } : null,
           selection: { ...EMPTY_SELECTION },
-          hoveredNodeId: null
+          hoveredNodeId: null,
+          hoveredConnectorId: null
         });
       }
     },
@@ -1668,6 +1676,7 @@ export const useEditorStore = create<EditorStoreState>((set, get) => {
         viewTransition: { direction: 'in', seq: nextSeq },
         selection: { ...EMPTY_SELECTION },
         hoveredNodeId: null,
+        hoveredConnectorId: null,
         ...(state.presentation.active
           ? {
               presentation: {
@@ -1691,6 +1700,7 @@ export const useEditorStore = create<EditorStoreState>((set, get) => {
         viewTransition: { direction: 'out', seq: nextSeq },
         selection: { ...EMPTY_SELECTION },
         hoveredNodeId: null,
+        hoveredConnectorId: null,
         ...(state.presentation.active
           ? {
               presentation: {
@@ -1906,6 +1916,8 @@ export const useEditorStore = create<EditorStoreState>((set, get) => {
 
     setHoveredNodeId: (hoveredNodeId: string | null) => set({ hoveredNodeId }),
 
+    setHoveredConnectorId: (hoveredConnectorId: string | null) => set({ hoveredConnectorId }),
+
     setViewport: (next: Partial<ViewportState>) => {
       const current = get().viewport;
       set({
@@ -2087,6 +2099,8 @@ export const useEditorStore = create<EditorStoreState>((set, get) => {
 
     setShowOverlays: (showOverlays: boolean) => set({ showOverlays }),
 
+    setConnectorLabelMode: (connectorLabelMode: ConnectorLabelMode) => set({ connectorLabelMode }),
+
     enterPresentation: (options) => {
       clearActiveTransaction();
       const state = get();
@@ -2100,6 +2114,7 @@ export const useEditorStore = create<EditorStoreState>((set, get) => {
         },
         selection: { ...EMPTY_SELECTION },
         hoveredNodeId: null,
+        hoveredConnectorId: null,
         activeModal: null,
         validationOpen: false,
         commandPaletteOpen: false

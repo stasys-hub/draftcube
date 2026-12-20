@@ -14,6 +14,7 @@ import {
 } from '@draftcube/core';
 import { useMemo } from 'react';
 import { formatConnectorLabel, formatNodeSubLabel } from '@/lib/networkLayers';
+import type { ConnectorLabelMode } from '@/types/editor';
 import { resolveDiagramColor } from './canvasMath';
 import type { RoutedConnectorEntry } from './connectorRouting';
 import { computeNodeVisualMetrics } from './NodeIconVisual';
@@ -41,9 +42,18 @@ export interface ConnectorLabelLayerProps {
   showNetworkBadges?: boolean;
   /** Optional list of connector link categories hidden from rendering. */
   hiddenConnectorCategories?: readonly ConnectorCategory[];
+  /** Label pill density mode (`'compact'` default, `'full'`, or `'hover'`). */
+  labelMode?: ConnectorLabelMode;
+  /** Currently hovered connector ID (used when `labelMode === 'hover'`). */
+  hoveredConnectorId?: string | null;
 }
 
 const DEFAULT_CONNECTOR_COLOR = '#64748b';
+const COMPACT_PILL_HEIGHT = 16;
+const NODE_OBSTACLE_PAD_X = 6;
+const NODE_OBSTACLE_PAD_Y = 4;
+
+const estimateCompactPillWidth = (text: string): number => Math.max(30, text.length * 5.9 + 11);
 
 /**
  * Dedicated top SVG overlay layer that renders connector label pills above `NodeLayer`
@@ -61,7 +71,9 @@ export function ConnectorLabelLayer({
   projectFlatIcons = true,
   showNodeDescriptions = true,
   showNetworkBadges = true,
-  hiddenConnectorCategories = []
+  hiddenConnectorCategories = [],
+  labelMode = 'compact',
+  hoveredConnectorId = null
 }: ConnectorLabelLayerProps) {
   const selectedSet = useMemo(() => new Set(selectedConnectorIds), [selectedConnectorIds]);
 
@@ -86,14 +98,18 @@ export function ConnectorLabelLayer({
       );
       const c = isoToScreen(viewNode.tile, tileSize);
 
-      // Node icon footprint obstacle
+      // Node icon footprint obstacle (endpoint-tagged so long links stay centered)
       const activeExtrude =
         (metrics.isFlatCustomIcon ? tileSize * 0.14 : tileSize * 0.34) * metrics.effectiveScale;
-      const iconBoxW = Math.max(metrics.activeHalfW * 2, tileSize * 0.72 * metrics.effectiveScale);
-      const iconBoxH = Math.max(
-        metrics.activeHalfH * 2 + activeExtrude,
-        tileSize * 0.72 * metrics.effectiveScale
-      );
+      const iconBoxW =
+        Math.max(metrics.activeHalfW * 2, tileSize * 0.72 * metrics.effectiveScale) +
+        NODE_OBSTACLE_PAD_X * 2;
+      const iconBoxH =
+        Math.max(
+          metrics.activeHalfH * 2 + activeExtrude,
+          tileSize * 0.72 * metrics.effectiveScale
+        ) +
+        NODE_OBSTACLE_PAD_Y * 2;
       obstacles.push({
         x: c.x - iconBoxW / 2,
         y: c.y - iconBoxH * 0.65,
@@ -102,13 +118,23 @@ export function ConnectorLabelLayer({
         nodeId: viewNode.id
       });
 
-      // Node label pill + optional sub-label + optional description obstacle
+      // Combined padded obstacle covering node title + optional sub-label + optional description.
+      // Intentionally omits `nodeId` so connector pills stay clear of endpoint node names too.
       const pillWidth = Math.max(46, label.length * 6.9 + 16);
       const subLabelText = showNetworkBadges ? formatNodeSubLabel(item) : '';
       const subLabelHeight = subLabelText.length > 0 ? 14 : 0;
+      const subLabelWidth =
+        subLabelText.length > 0 ? Math.max(40, Math.min(200, subLabelText.length * 5.8 + 12)) : 0;
       const descLines = showNodeDescriptions ? formatNodeDescriptionLines(item?.description) : [];
       const descLineHeight = 11.5;
       const descHeight = descLines.length > 0 ? descLines.length * descLineHeight + 6 : 0;
+      const descWidth =
+        descLines.length > 0
+          ? Math.max(
+              pillWidth,
+              Math.min(184, Math.max(...descLines.map((line) => line.length)) * 5.6 + 14)
+            )
+          : 0;
       const stackBelowPillHeight =
         subLabelHeight + (subLabelHeight > 0 && descHeight > 0 ? 3 : 0) + descHeight;
       const labelLayout = computeNodeLabelLayout({
@@ -118,38 +144,18 @@ export function ConnectorLabelLayer({
         descHeight: stackBelowPillHeight
       });
 
+      const stackTop = labelLayout.labelY - 11 - NODE_OBSTACLE_PAD_Y;
+      const stackBottom =
+        (stackBelowPillHeight > 0
+          ? labelLayout.descTop + stackBelowPillHeight
+          : labelLayout.labelY + 7) + NODE_OBSTACLE_PAD_Y;
+      const stackWidth = Math.max(pillWidth, subLabelWidth, descWidth) + NODE_OBSTACLE_PAD_X * 2;
       obstacles.push({
-        x: c.x - pillWidth / 2,
-        y: labelLayout.labelY - 11,
-        width: pillWidth,
-        height: 18,
-        nodeId: viewNode.id
+        x: c.x - stackWidth / 2,
+        y: stackTop,
+        width: stackWidth,
+        height: stackBottom - stackTop
       });
-
-      if (subLabelHeight > 0) {
-        const subWidth = Math.max(40, Math.min(200, subLabelText.length * 5.8 + 12));
-        obstacles.push({
-          x: c.x - subWidth / 2,
-          y: labelLayout.descTop,
-          width: subWidth,
-          height: subLabelHeight,
-          nodeId: viewNode.id
-        });
-      }
-
-      if (descLines.length > 0) {
-        const descBoxTop =
-          subLabelHeight > 0 ? labelLayout.descTop + subLabelHeight + 3 : labelLayout.descTop;
-        const maxDescChars = Math.max(...descLines.map((line) => line.length));
-        const descWidth = Math.max(pillWidth, Math.min(184, maxDescChars * 5.6 + 14));
-        obstacles.push({
-          x: c.x - descWidth / 2,
-          y: descBoxTop,
-          width: descWidth,
-          height: descHeight,
-          nodeId: viewNode.id
-        });
-      }
     }
 
     return obstacles;
@@ -167,14 +173,25 @@ export function ConnectorLabelLayer({
     const hiddenSet =
       hiddenConnectorCategories.length > 0 ? new Set(hiddenConnectorCategories) : null;
     const candidates: ConnectorLabelCandidate[] = [];
-    const entryById = new Map<string, { entry: RoutedConnectorEntry; text: string }>();
+    const entryById = new Map<
+      string,
+      { entry: RoutedConnectorEntry; text: string; fullText: string }
+    >();
 
     for (const entry of routedEntries) {
       if (hiddenSet && entry.connector.category && hiddenSet.has(entry.connector.category)) {
         continue;
       }
-      const labelText = formatConnectorLabel(entry.connector);
+      if (
+        labelMode === 'hover' &&
+        !selectedSet.has(entry.connector.id) &&
+        hoveredConnectorId !== entry.connector.id
+      ) {
+        continue;
+      }
+      const labelText = formatConnectorLabel(entry.connector, labelMode);
       if (labelText.length === 0) continue;
+      const fullText = formatConnectorLabel(entry.connector, 'full');
       const endpointNodeIds = entry.connector.anchors
         .map((anchor) => anchor.ref.item)
         .filter((id): id is string => typeof id === 'string');
@@ -187,7 +204,7 @@ export function ConnectorLabelLayer({
           : {}),
         ...(endpointNodeIds.length > 0 ? { endpointNodeIds } : {})
       });
-      entryById.set(entry.connector.id, { entry, text: labelText });
+      entryById.set(entry.connector.id, { entry, text: labelText, fullText });
     }
 
     if (candidates.length === 0) return [];
@@ -199,11 +216,19 @@ export function ConnectorLabelLayer({
         return {
           resolved,
           connector: matched.entry.connector,
-          text: matched.text
+          text: matched.text,
+          fullText: matched.fullText
         };
       })
       .filter((item): item is NonNullable<typeof item> => item !== null);
-  }, [hiddenConnectorCategories, nodeObstacles, routedEntries]);
+  }, [
+    hiddenConnectorCategories,
+    hoveredConnectorId,
+    labelMode,
+    nodeObstacles,
+    routedEntries,
+    selectedSet
+  ]);
 
   if (resolvedLabels.length === 0) {
     return null;
@@ -211,11 +236,13 @@ export function ConnectorLabelLayer({
 
   return (
     <g className="draftcube-connector-labels" pointerEvents="none">
-      {resolvedLabels.map(({ resolved, connector, text }) => {
+      {resolvedLabels.map(({ resolved, connector, text, fullText }) => {
         const isSelected = selectedSet.has(connector.id);
         const baseColor = resolveDiagramColor(connector.color, colorMap, DEFAULT_CONNECTOR_COLOR);
         const strokeColor = isSelected ? 'var(--accent)' : baseColor;
-        const { point, width, height, position } = resolved;
+        const { point, position } = resolved;
+        const width = estimateCompactPillWidth(text);
+        const height = COMPACT_PILL_HEIGHT;
 
         return (
           <g
@@ -224,21 +251,22 @@ export function ConnectorLabelLayer({
             data-connector-label={connector.id}
             data-label-position={String(position)}
           >
+            {fullText.length > 0 && <title>{fullText}</title>}
             <rect
               x={point.x - width / 2}
               y={point.y - height / 2}
               width={width}
               height={height}
-              rx={10}
+              rx={8}
               fill="var(--surface-elevated)"
               stroke={strokeColor}
-              strokeWidth={1.15}
+              strokeWidth={1}
             />
             <text
               x={point.x}
-              y={point.y + 3.5}
+              y={point.y + 3.2}
               textAnchor="middle"
-              fontSize={10.5}
+              fontSize={10}
               fontWeight={600}
               fill="var(--text-primary)"
               style={{ userSelect: 'none' }}

@@ -1,4 +1,5 @@
 import type { Connector, ConnectorCategory, ConnectorStyle, NodeItem } from '@draftcube/core';
+import type { ConnectorLabelMode } from '@/types/editor';
 
 /** Presentation preset metadata for a connector link layer category. */
 export interface ConnectorCategoryMeta {
@@ -34,9 +35,24 @@ export const getConnectorCategoryMeta = (
 ): ConnectorCategoryMeta | undefined =>
   category ? CONNECTOR_CATEGORIES.find((entry) => entry.id === category) : undefined;
 
-/** Formats a connector label pill text by combining description and optional speed/tag. */
-export const formatConnectorLabel = (connector: Pick<Connector, 'description' | 'speed'>): string =>
-  [connector.description?.trim(), connector.speed?.trim()].filter(Boolean).join(' · ');
+/**
+ * Formats a connector label pill text for the active label density mode.
+ *
+ * - `'compact'` (default): prefers `speed` when present so pills stay short, falling back to `description`.
+ * - `'full'`: joins both `description` and `speed` with ` · `.
+ * - `'hover'`: returns the full `description · speed` string (visibility is gated on hover/selection).
+ */
+export const formatConnectorLabel = (
+  connector: Pick<Connector, 'description' | 'speed'>,
+  mode: ConnectorLabelMode = 'compact'
+): string => {
+  const description = connector.description?.trim() ?? '';
+  const speed = connector.speed?.trim() ?? '';
+  if (mode === 'compact') {
+    return speed || description;
+  }
+  return [description, speed].filter(Boolean).join(' · ');
+};
 
 /** Formats a node's monospace sub-label text by combining optional IP and subtitle. */
 export const formatNodeSubLabel = (item?: Pick<NodeItem, 'ip' | 'subtitle'>): string =>

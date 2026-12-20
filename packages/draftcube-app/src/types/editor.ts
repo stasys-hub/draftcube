@@ -30,6 +30,9 @@ export type EmptyDragBehavior = 'marquee' | 'pan';
 /** Controls whether wheel/trackpad scroll events auto-detect, pan, or zoom the canvas. */
 export type WheelBehavior = 'auto' | 'trackpad' | 'mouse';
 
+/** Controls connector label pill density on the canvas (UI view state, not persisted in document). */
+export type ConnectorLabelMode = 'compact' | 'full' | 'hover';
+
 export type SyncMode = 'local' | 'server-connected' | 'server-syncing' | 'server-offline';
 
 /**
@@ -142,6 +145,7 @@ export interface EditorStoreState {
   viewTransition: ViewTransitionState | null;
   selection: SelectionState;
   hoveredNodeId: string | null;
+  hoveredConnectorId: string | null;
   viewport: ViewportState;
   clipboard: ClipboardPayload | null;
 
@@ -158,6 +162,8 @@ export interface EditorStoreState {
   hiddenConnectorCategories: ConnectorCategory[];
   /** Whether overlay dots and the overlay legend are displayed (UI view state, not persisted in document). */
   showOverlays: boolean;
+  /** Connector label pill display density (UI view state, not persisted in document). */
+  connectorLabelMode: ConnectorLabelMode;
 
   // Storage / sync state
   syncMode: SyncMode;
@@ -258,6 +264,7 @@ export interface EditorStoreState {
   setActiveIconId: (iconId: string) => void;
   setDraggingIconId: (iconId: string | null) => void;
   setHoveredNodeId: (nodeId: string | null) => void;
+  setHoveredConnectorId: (connectorId: string | null) => void;
   setViewport: (next: Partial<ViewportState>) => void;
   zoomAtScreenPoint: (
     nextZoom: number,
@@ -279,6 +286,7 @@ export interface EditorStoreState {
   toggleConnectorCategoryVisibility: (category: ConnectorCategory) => void;
   resetConnectorLayerFilters: () => void;
   setShowOverlays: (show: boolean) => void;
+  setConnectorLabelMode: (mode: ConnectorLabelMode) => void;
 
   // Presentation mode actions (ADR-0008)
   /** Enters distraction-free presentation mode, snapshotting current view and viewport to restore on exit. */

@@ -594,6 +594,8 @@ export function ZoneLayer({
                 if (zone.network?.note?.trim()) {
                   tooltipParts.push(zone.network.note.trim());
                 }
+                const badgeColor = isDropTarget || isSelected ? 'var(--accent)' : zoneColor;
+                const badgePillWidth = Math.max(40, networkBadge.length * 6.5 + 12);
                 return (
                   <g
                     className="draftcube-zone-network-badge"
@@ -602,6 +604,20 @@ export function ZoneLayer({
                     pointerEvents="none"
                   >
                     <title>{tooltipParts.join(' · ')}</title>
+                    <rect
+                      className="draftcube-zone-network-badge-bg"
+                      x={-badgePillWidth / 2}
+                      y={textY - 11}
+                      width={badgePillWidth}
+                      height={15}
+                      rx={4}
+                      fill="var(--surface-elevated)"
+                      fillOpacity={0.8}
+                      stroke={badgeColor}
+                      strokeOpacity={0.35}
+                      strokeWidth={0.9}
+                      pointerEvents="none"
+                    />
                     <text
                       x={0}
                       y={textY}
@@ -611,7 +627,7 @@ export function ZoneLayer({
                       fontSize={10.5}
                       fontWeight={600}
                       letterSpacing="0.02em"
-                      fill={isDropTarget || isSelected ? 'var(--accent)' : zoneColor}
+                      fill={badgeColor}
                       style={{ userSelect: 'none' }}
                     >
                       {networkBadge}

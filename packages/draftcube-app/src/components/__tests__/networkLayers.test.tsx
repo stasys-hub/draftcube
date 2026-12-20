@@ -106,6 +106,9 @@ describe('ADR-0015 Network Zones, Node IP Metadata, Link Categories & Overlays',
       showNetworkBadges: true,
       hiddenConnectorCategories: [],
       showOverlays: true,
+      connectorLabelMode: 'compact',
+      hoveredConnectorId: null,
+      settings: { ...initialSnapshot.settings, showNodeDescriptions: true },
       clipboard: null
     });
   });
@@ -137,6 +140,13 @@ describe('ADR-0015 Network Zones, Node IP Metadata, Link Categories & Overlays',
 
       next.resetConnectorLayerFilters();
       expect(useEditorStore.getState().hiddenConnectorCategories).toEqual([]);
+
+      expect(useEditorStore.getState().connectorLabelMode).toBe('compact');
+      next.setConnectorLabelMode('full');
+      expect(useEditorStore.getState().connectorLabelMode).toBe('full');
+      next.setConnectorLabelMode('hover');
+      expect(useEditorStore.getState().connectorLabelMode).toBe('hover');
+      expect(useEditorStore.getState().past).toHaveLength(0);
     });
 
     it('supports undoable upsertOverlay, removeOverlay, and renumberZoneSubnet actions', () => {
@@ -204,9 +214,9 @@ describe('ADR-0015 Network Zones, Node IP Metadata, Link Categories & Overlays',
       expect(view?.zones).toHaveLength(3);
       expect(view?.zones.every((zone) => Boolean(zone.network))).toBe(true);
       expect(view?.zones.map((zone) => zone.network?.badgeEdge)).toEqual([
+        'top-left',
         'bottom-right',
-        'bottom-left',
-        'top-right'
+        'bottom-left'
       ]);
       expect(state.document.items.some((item) => Boolean(item.ip))).toBe(true);
       expect(new Set(view?.connectors.map((c) => c.category).filter(Boolean)).size).toBe(6);
@@ -374,12 +384,25 @@ describe('ADR-0015 Network Zones, Node IP Metadata, Link Categories & Overlays',
       expect(useEditorStore.getState().document.overlays.map((o) => o.id)).toEqual(['zerotier']);
     });
 
-    it('toggles Show network badges from SettingsPanel', () => {
+    it('toggles Show network badges and Connector labels mode from SettingsPanel', () => {
       render(<SettingsPanel />);
       const toggle = screen.getByRole('switch', { name: 'Show network badges' });
       expect(toggle.getAttribute('aria-checked')).toBe('true');
       fireEvent.click(toggle);
       expect(useEditorStore.getState().showNetworkBadges).toBe(false);
+
+      const compactBtn = screen.getByRole('button', { name: 'Compact' });
+      const fullBtn = screen.getByRole('button', { name: 'Full' });
+      const hoverBtn = screen.getByRole('button', { name: 'Hover' });
+      expect(compactBtn.getAttribute('aria-pressed')).toBe('true');
+
+      fireEvent.click(fullBtn);
+      expect(useEditorStore.getState().connectorLabelMode).toBe('full');
+      expect(fullBtn.getAttribute('aria-pressed')).toBe('true');
+
+      fireEvent.click(hoverBtn);
+      expect(useEditorStore.getState().connectorLabelMode).toBe('hover');
+      expect(hoverBtn.getAttribute('aria-pressed')).toBe('true');
     });
   });
 
@@ -409,6 +432,10 @@ describe('ADR-0015 Network Zones, Node IP Metadata, Link Categories & Overlays',
       expect(badge?.getAttribute('data-network-badge')).toBe('VLAN 20 · 10.10.20.0/24');
       expect(badge?.querySelector('title')?.textContent).toContain('10.10.20.1');
       expect(badge?.querySelector('title')?.textContent).toContain('Core infra subnet');
+      const halo = badge?.querySelector('.draftcube-zone-network-badge-bg');
+      expect(halo?.tagName.toLowerCase()).toBe('rect');
+      expect(halo?.getAttribute('fill')).toBe('var(--surface-elevated)');
+      expect(halo?.getAttribute('fill-opacity')).toBe('0.8');
 
       rerender(
         <svg role="img" aria-label="zone test">
@@ -557,13 +584,82 @@ describe('ADR-0015 Network Zones, Node IP Metadata, Link Categories & Overlays',
       expect(container.querySelector('[data-overlay-id="tailscale"]')).toBeNull();
     });
 
-    it('filters connectors by hiddenConnectorCategories and includes speed in connector labels', () => {
+    it('hides node description box when showNodeDescriptions is false while keeping title and sub-label', () => {
+      const baseDoc = useEditorStore.getState().document;
+      const doc = {
+        ...baseDoc,
+        items: baseDoc.items.map((item) =>
+          item.id === 'pve-01' ? { ...item, description: 'Primary hypervisor host' } : item
+        )
+      };
+      const view = doc.views[0];
+      if (!view) throw new Error('missing view');
+
+      const { container, rerender } = render(
+        <svg role="img" aria-label="node description test">
+          <NodeLayer
+            viewNodes={view.items}
+            items={doc.items}
+            customIcons={doc.customIcons}
+            viewId={view.id}
+            tool="select"
+            selectedNodeIds={[]}
+            hoveredNodeId={null}
+            connectorDraft={null}
+            getCanvasRect={() => ({ left: 0, top: 0, width: 800, height: 600 })}
+            isSpacePanning={false}
+            onConnectorNodePointerDown={() => undefined}
+            onConnectorNodePointerUp={() => undefined}
+            showNodeDescriptions
+            showNetworkBadges
+          />
+        </svg>
+      );
+
+      expect(container.querySelector('.draftcube-node-description')?.textContent).toContain(
+        'Primary hypervisor host'
+      );
+      expect(container.querySelector('[data-node-sublabel="pve-01"]')?.textContent).toBe(
+        '10.10.20.10 · pve-01'
+      );
+
+      rerender(
+        <svg role="img" aria-label="node description test">
+          <NodeLayer
+            viewNodes={view.items}
+            items={doc.items}
+            customIcons={doc.customIcons}
+            viewId={view.id}
+            tool="select"
+            selectedNodeIds={[]}
+            hoveredNodeId={null}
+            connectorDraft={null}
+            getCanvasRect={() => ({ left: 0, top: 0, width: 800, height: 600 })}
+            isSpacePanning={false}
+            onConnectorNodePointerDown={() => undefined}
+            onConnectorNodePointerUp={() => undefined}
+            showNodeDescriptions={false}
+            showNetworkBadges
+          />
+        </svg>
+      );
+
+      expect(container.querySelector('.draftcube-node-description')).toBeNull();
+      expect(container.querySelector('[data-node-id="pve-01"]')?.textContent).toContain(
+        'Proxmox 01'
+      );
+      expect(container.querySelector('[data-node-sublabel="pve-01"]')?.textContent).toBe(
+        '10.10.20.10 · pve-01'
+      );
+    });
+
+    it('filters connectors by hiddenConnectorCategories and respects compact, full, and hover label modes', () => {
       const doc = useEditorStore.getState().document;
       const view = doc.views[0];
       if (!view) throw new Error('missing view');
       const routed = routeViewConnectors(view.connectors, view.items);
 
-      const { container } = render(
+      const { container, rerender } = render(
         <svg role="img" aria-label="connector test">
           <ConnectorLayer
             connectors={view.connectors}
@@ -587,21 +683,93 @@ describe('ADR-0015 Network Zones, Node IP Metadata, Link Categories & Overlays',
             colorMap={new Map()}
             selectedConnectorIds={[]}
             hiddenConnectorCategories={['tunnel']}
+            labelMode="compact"
           />
         </svg>
       );
 
       expect(container.querySelector('[data-connector-id="link-storage"]')).not.toBeNull();
       expect(container.querySelector('[data-connector-id="link-tunnel"]')).toBeNull();
-      expect(container.querySelector('[data-connector-label="link-storage"]')?.textContent).toBe(
-        'NFS · 10G'
-      );
+      const compactPill = container.querySelector('[data-connector-label="link-storage"]');
+      expect(compactPill?.querySelector('text')?.textContent).toBe('10G');
+      expect(compactPill?.querySelector('title')?.textContent).toBe('NFS · 10G');
+      expect(compactPill?.querySelector('rect')?.getAttribute('height')).toBe('16');
+      expect(compactPill?.querySelector('text')?.getAttribute('font-size')).toBe('10');
       expect(container.querySelector('[data-connector-label="link-tunnel"]')).toBeNull();
+
+      rerender(
+        <svg role="img" aria-label="connector test">
+          <ConnectorLabelLayer
+            routedEntries={routed}
+            viewNodes={view.items}
+            items={doc.items}
+            customIcons={doc.customIcons}
+            colorMap={new Map()}
+            selectedConnectorIds={[]}
+            hiddenConnectorCategories={['tunnel']}
+            labelMode="full"
+          />
+        </svg>
+      );
+      expect(
+        container.querySelector('[data-connector-label="link-storage"] text')?.textContent
+      ).toBe('NFS · 10G');
+
+      rerender(
+        <svg role="img" aria-label="connector test">
+          <ConnectorLabelLayer
+            routedEntries={routed}
+            viewNodes={view.items}
+            items={doc.items}
+            customIcons={doc.customIcons}
+            colorMap={new Map()}
+            selectedConnectorIds={[]}
+            labelMode="hover"
+            hoveredConnectorId={null}
+          />
+        </svg>
+      );
+      expect(container.querySelector('[data-connector-label="link-storage"]')).toBeNull();
+      expect(container.querySelector('[data-connector-label="link-tunnel"]')).toBeNull();
+
+      rerender(
+        <svg role="img" aria-label="connector test">
+          <ConnectorLabelLayer
+            routedEntries={routed}
+            viewNodes={view.items}
+            items={doc.items}
+            customIcons={doc.customIcons}
+            colorMap={new Map()}
+            selectedConnectorIds={['link-storage']}
+            labelMode="hover"
+            hoveredConnectorId="link-tunnel"
+          />
+        </svg>
+      );
+      expect(
+        container.querySelector('[data-connector-label="link-storage"] text')?.textContent
+      ).toBe('NFS · 10G');
+      expect(
+        container.querySelector('[data-connector-label="link-tunnel"] text')?.textContent
+      ).toBe('WireGuard · 1G');
     });
 
-    it('renders overlay legend inside IsometricCanvas when overlays exist and showOverlays is true', () => {
+    it('renders overlay legend at bottom-left inside IsometricCanvas and toggles with showOverlays', () => {
       const { rerender } = render(<IsometricCanvas />);
-      expect(screen.getByTestId('overlay-legend').textContent).toContain('Tailscale');
+      const legend = screen.getByTestId('overlay-legend');
+      expect(legend.textContent).toContain('Tailscale');
+      expect(legend.className).toContain('left-3');
+      expect(legend.className).not.toContain('right-3');
+      expect(legend.className).toContain('lg:left-[300px]');
+
+      act(() => {
+        useEditorStore.setState((s) => ({
+          settings: { ...s.settings, sidebarCollapsed: true }
+        }));
+      });
+      rerender(<IsometricCanvas />);
+      expect(screen.getByTestId('overlay-legend').className).toContain('md:bottom-3');
+      expect(screen.getByTestId('overlay-legend').className).not.toContain('lg:left-[300px]');
 
       act(() => {
         useEditorStore.setState({ showOverlays: false });
