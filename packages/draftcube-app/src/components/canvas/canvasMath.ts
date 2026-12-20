@@ -638,23 +638,33 @@ const toPanAction = (input: WheelGestureInput): WheelGestureAction => {
 };
 
 /**
+ * Returns `true` when running on an Apple platform (macOS/iOS/iPadOS) where vertical
+ * two-finger trackpad scrolls emit pixel wheel events with `deltaX === 0`.
+ */
+export const isMacPlatform = (): boolean =>
+  typeof navigator !== 'undefined' &&
+  /Mac|iPhone|iPad|iPod/i.test(navigator.platform || navigator.userAgent);
+
+/**
  * Classifies a DOM `wheel` event into a canvas pan or zoom action based on the user's
  * `wheelBehavior` preference (`'auto'`, `'trackpad'`, or `'mouse'`).
  *
  * - `ctrlKey` (trackpad pinch on macOS/Windows/Linux) and `metaKey` (`⌘ + Scroll`) always zoom.
- * - `'auto'` detects two-finger trackpad swipes (horizontal motion, shift-scroll, small `< 48px`
- *   vertical pixel steps, or active momentum tail) as pan, while line/page wheel events and
- *   vertical pixel wheel ticks (`>= 48px`) zoom.
+ * - `'auto'` detects shift-scroll, horizontal swipes (`deltaX !== 0`), and active trackpad
+ *   momentum tails as pan, and line/page wheel events as zoom.
+ * - For vertical-only pixel wheel events (`deltaX === 0 && !shiftKey`), macOS keeps small
+ *   `< 48px` deltas as two-finger trackpad pan and zooms at `>= 48px`, while Linux/Windows
+ *   always zooms so hi-res mouse wheel ticks (e.g. Wayland `REL_WHEEL_HI_RES` `15–40px`) zoom.
  *
  * @param input - Subset of `WheelEvent` fields describing the gesture.
  * @param mode - Active `wheelBehavior` preference.
- * @param options - Optional gesture-session state (`isTrackpadPanActive` preserves pan through momentum).
+ * @param options - Optional gesture-session state (`isTrackpadPanActive`) and platform flag (`isMac`).
  * @returns Classified pan delta or zoom action.
  */
 export const classifyWheelGesture = (
   input: WheelGestureInput,
   mode: WheelBehavior,
-  options: { isTrackpadPanActive?: boolean } = {}
+  options: { isTrackpadPanActive?: boolean; isMac?: boolean } = {}
 ): WheelGestureAction => {
   if (input.ctrlKey || input.metaKey) {
     return { type: 'zoom', deltaY: input.deltaY, isPinch: input.ctrlKey };
@@ -683,11 +693,14 @@ export const classifyWheelGesture = (
     return toPanAction(input);
   }
 
-  // Vertical-only pixel wheel ticks >= 48px come from discrete mouse wheels across OS/HiDPI scales
-  // (e.g. Linux/Wayland 53, 53.33, 60, 80, 100, 120, 125, 150, 240 px); finer deltas are trackpad scrolls.
-  if (Math.abs(input.deltaY) >= MOUSE_WHEEL_MIN_PX) {
-    return { type: 'zoom', deltaY: input.deltaY, isPinch: false };
+  // On macOS, vertical-only pixel deltas < 48px come from two-finger trackpad scrolling.
+  if (options.isMac) {
+    if (Math.abs(input.deltaY) >= MOUSE_WHEEL_MIN_PX) {
+      return { type: 'zoom', deltaY: input.deltaY, isPinch: false };
+    }
+    return toPanAction(input);
   }
 
-  return toPanAction(input);
+  // On Linux/Windows, vertical-only pixel ticks (including Wayland hi-res 15–40px) zoom.
+  return { type: 'zoom', deltaY: input.deltaY, isPinch: false };
 };

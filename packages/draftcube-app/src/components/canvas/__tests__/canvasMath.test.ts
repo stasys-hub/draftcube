@@ -396,54 +396,42 @@ describe('canvasMath', () => {
       ).toEqual({ type: 'pan', dx: -40, dy: 0 });
     });
 
-    it('auto-detects trackpad two-finger swipes as pan and mouse wheel ticks as zoom', () => {
+    it('zooms on vertical-only pixel wheel ticks of any magnitude on non-Mac in auto mode', () => {
       // Diagonal two-finger swipe -> pan
-      expect(classifyWheelGesture({ ...baseEvent, deltaX: 16, deltaY: -22 }, 'auto')).toEqual({
+      expect(
+        classifyWheelGesture({ ...baseEvent, deltaX: 16, deltaY: -22 }, 'auto', { isMac: false })
+      ).toEqual({
         type: 'pan',
         dx: -16,
         dy: 22
       });
 
-      // Gentle vertical trackpad scroll (< 48px) -> pan
-      expect(classifyWheelGesture({ ...baseEvent, deltaY: 12 }, 'auto')).toEqual({
-        type: 'pan',
-        dx: 0,
-        dy: -12
-      });
-
-      // Fractional fine HiDPI trackpad delta (< 48px) -> pan
-      expect(classifyWheelGesture({ ...baseEvent, deltaY: 42.5 }, 'auto')).toEqual({
-        type: 'pan',
-        dx: 0,
-        dy: -42.5
-      });
-
-      // Boundary trackpad delta just under 48px -> pan
-      expect(classifyWheelGesture({ ...baseEvent, deltaY: -47.5 }, 'auto')).toEqual({
-        type: 'pan',
-        dx: 0,
-        dy: 47.5
-      });
-
       // Horizontal shift-scroll with mouse wheel -> pan
-      expect(classifyWheelGesture({ ...baseEvent, deltaY: 120, shiftKey: true }, 'auto')).toEqual({
+      expect(
+        classifyWheelGesture({ ...baseEvent, deltaY: 120, shiftKey: true }, 'auto', {
+          isMac: false
+        })
+      ).toEqual({
         type: 'pan',
         dx: -120,
         dy: 0
       });
 
       // Horizontal-only swipe with large deltaX -> pan
-      expect(classifyWheelGesture({ ...baseEvent, deltaX: 80, deltaY: 0 }, 'auto')).toEqual({
+      expect(
+        classifyWheelGesture({ ...baseEvent, deltaX: 80, deltaY: 0 }, 'auto', { isMac: false })
+      ).toEqual({
         type: 'pan',
         dx: -80,
         dy: 0
       });
 
-      // Linux/Wayland/HiDPI/desktop mouse wheel ticks (>= 48px, non-integer or non-%20 included) -> zoom
+      // Linux/Wayland hi-res and desktop mouse wheel ticks -> zoom for any vertical-only deltaY
       for (const deltaY of [
-        48, -48, 53, -53, 53.33, -53.33, 60, 80, 100, -100, 120, 125, 150, 240
+        15, -15, 20, 24, -24, 30, 40, 48, -48, 53, -53, 53.33, -53.33, 60, 80, 100, -100, 120, 125,
+        150, 240
       ]) {
-        expect(classifyWheelGesture({ ...baseEvent, deltaY }, 'auto')).toEqual({
+        expect(classifyWheelGesture({ ...baseEvent, deltaY }, 'auto', { isMac: false })).toEqual({
           type: 'zoom',
           deltaY,
           isPinch: false
@@ -451,22 +439,60 @@ describe('canvasMath', () => {
       }
 
       // Firefox DOM_DELTA_LINE / DOM_DELTA_PAGE mouse wheel -> zoom
-      expect(classifyWheelGesture({ ...baseEvent, deltaY: 3, deltaMode: 1 }, 'auto')).toEqual({
+      expect(
+        classifyWheelGesture({ ...baseEvent, deltaY: 3, deltaMode: 1 }, 'auto', { isMac: false })
+      ).toEqual({
         type: 'zoom',
         deltaY: 3,
         isPinch: false
       });
-      expect(classifyWheelGesture({ ...baseEvent, deltaY: -1, deltaMode: 2 }, 'auto')).toEqual({
+      expect(
+        classifyWheelGesture({ ...baseEvent, deltaY: -1, deltaMode: 2 }, 'auto', { isMac: false })
+      ).toEqual({
         type: 'zoom',
         deltaY: -1,
         isPinch: false
       });
     });
 
+    it('keeps small vertical pixel scrolls panning on Mac while zooming discrete >= 48px ticks', () => {
+      // Gentle / fine vertical MacBook trackpad scrolls (< 48px) -> pan
+      for (const deltaY of [12, 24, 42.5, -47.5]) {
+        expect(classifyWheelGesture({ ...baseEvent, deltaY }, 'auto', { isMac: true })).toEqual({
+          type: 'pan',
+          dx: 0,
+          dy: deltaY === 0 ? 0 : -deltaY
+        });
+      }
+
+      // Discrete mouse wheel ticks (>= 48px) -> zoom
+      for (const deltaY of [48, -48, 53, -53.33, 100, 120]) {
+        expect(classifyWheelGesture({ ...baseEvent, deltaY }, 'auto', { isMac: true })).toEqual({
+          type: 'zoom',
+          deltaY,
+          isPinch: false
+        });
+      }
+
+      // Momentum tail stays panning on Mac
+      expect(
+        classifyWheelGesture({ ...baseEvent, deltaY: 120 }, 'auto', {
+          isMac: true,
+          isTrackpadPanActive: true
+        })
+      ).toEqual({ type: 'pan', dx: 0, dy: -120 });
+
+      // Pinch zooms on Mac
+      expect(
+        classifyWheelGesture({ ...baseEvent, deltaY: -12, ctrlKey: true }, 'auto', { isMac: true })
+      ).toEqual({ type: 'zoom', deltaY: -12, isPinch: true });
+    });
+
     it('keeps trackpad momentum frames panning while a trackpad pan session is active', () => {
       expect(
         classifyWheelGesture({ ...baseEvent, deltaY: 120 }, 'auto', {
-          isTrackpadPanActive: true
+          isTrackpadPanActive: true,
+          isMac: false
         })
       ).toEqual({ type: 'pan', dx: 0, dy: -120 });
     });

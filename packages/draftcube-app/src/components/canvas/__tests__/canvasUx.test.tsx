@@ -1120,7 +1120,8 @@ describe('Wave 3A Canvas Interactive UX', () => {
       expect(useEditorStore.getState().viewport.zoom).toBeGreaterThan(1);
     });
 
-    it('zooms on discrete and Linux/HiDPI mouse wheel ticks in auto mode', () => {
+    it('zooms on discrete and Linux/Wayland hi-res mouse wheel ticks on non-Mac in auto mode', () => {
+      vi.spyOn(navigator, 'platform', 'get').mockReturnValue('Linux x86_64');
       render(<IsometricCanvas />);
       const canvas = screen.getByTestId('isometric-canvas');
       vi.spyOn(canvas, 'getBoundingClientRect').mockReturnValue({
@@ -1135,7 +1136,7 @@ describe('Wave 3A Canvas Interactive UX', () => {
         toJSON: () => ({})
       } as DOMRect);
 
-      for (const tick of [-53, -53.33, -100, -120, -125, -150]) {
+      for (const tick of [-15, -24, -30, -40, -53, -53.33, -100, -120, -125, -150]) {
         act(() => {
           useEditorStore.getState().setViewport({ panX: 0, panY: 0, zoom: 1 });
         });
@@ -1144,7 +1145,8 @@ describe('Wave 3A Canvas Interactive UX', () => {
       }
     });
 
-    it('pans on fine vertical trackpad frames and keeps following momentum frames panning in auto mode', () => {
+    it('pans on fine vertical Mac trackpad frames, keeps momentum panning, and zooms on >= 48px or pinch', () => {
+      vi.spyOn(navigator, 'platform', 'get').mockReturnValue('MacIntel');
       render(<IsometricCanvas />);
       const canvas = screen.getByTestId('isometric-canvas');
       vi.spyOn(canvas, 'getBoundingClientRect').mockReturnValue({
@@ -1159,16 +1161,44 @@ describe('Wave 3A Canvas Interactive UX', () => {
         toJSON: () => ({})
       } as DOMRect);
 
-      // Small vertical trackpad frame (< 48px) pans and latches the pan session
-      fireEvent.wheel(canvas, { deltaX: 0, deltaY: -20, clientX: 400, clientY: 300 });
-      expect(useEditorStore.getState().viewport).toEqual({ panX: 0, panY: 20, zoom: 1 });
+      // Small vertical MacBook trackpad frames (< 48px) pan and latch the pan session
+      fireEvent.wheel(canvas, { deltaX: 0, deltaY: -12, clientX: 400, clientY: 300 });
+      expect(useEditorStore.getState().viewport).toEqual({ panX: 0, panY: 12, zoom: 1 });
+
+      fireEvent.wheel(canvas, { deltaX: 0, deltaY: -24, clientX: 400, clientY: 300 });
+      expect(useEditorStore.getState().viewport).toEqual({ panX: 0, panY: 36, zoom: 1 });
 
       // Follow-up momentum frame >= 48px stays in pan mode
       fireEvent.wheel(canvas, { deltaX: 0, deltaY: -60, clientX: 400, clientY: 300 });
-      expect(useEditorStore.getState().viewport).toEqual({ panX: 0, panY: 80, zoom: 1 });
+      expect(useEditorStore.getState().viewport).toEqual({ panX: 0, panY: 96, zoom: 1 });
+
+      // ctrlKey pinch always zooms
+      fireEvent.wheel(canvas, { deltaY: -20, ctrlKey: true, clientX: 400, clientY: 300 });
+      expect(useEditorStore.getState().viewport.zoom).toBeGreaterThan(1);
+    });
+
+    it('zooms on discrete >= 48px wheel ticks on Mac when no trackpad pan session is active', () => {
+      vi.spyOn(navigator, 'platform', 'get').mockReturnValue('MacIntel');
+      render(<IsometricCanvas />);
+      const canvas = screen.getByTestId('isometric-canvas');
+      vi.spyOn(canvas, 'getBoundingClientRect').mockReturnValue({
+        x: 0,
+        y: 0,
+        left: 0,
+        top: 0,
+        width: 800,
+        height: 600,
+        right: 800,
+        bottom: 600,
+        toJSON: () => ({})
+      } as DOMRect);
+
+      fireEvent.wheel(canvas, { deltaX: 0, deltaY: -48, clientX: 400, clientY: 300 });
+      expect(useEditorStore.getState().viewport.zoom).toBeGreaterThan(1);
     });
 
     it('does not let Shift+wheel horizontal pan latch trackpad momentum over a following vertical mouse wheel tick', () => {
+      vi.spyOn(navigator, 'platform', 'get').mockReturnValue('Linux x86_64');
       render(<IsometricCanvas />);
       const canvas = screen.getByTestId('isometric-canvas');
       vi.spyOn(canvas, 'getBoundingClientRect').mockReturnValue({
@@ -1194,7 +1224,7 @@ describe('Wave 3A Canvas Interactive UX', () => {
       expect(useEditorStore.getState().viewport).toEqual({ panX: -120, panY: 0, zoom: 1 });
 
       // Releasing Shift and scrolling a vertical mouse notch immediately zooms
-      fireEvent.wheel(canvas, { deltaX: 0, deltaY: -53.33, clientX: 400, clientY: 300 });
+      fireEvent.wheel(canvas, { deltaX: 0, deltaY: -24, clientX: 400, clientY: 300 });
       expect(useEditorStore.getState().viewport.zoom).toBeGreaterThan(1);
     });
 
