@@ -6,6 +6,7 @@ export * from './contracts.js';
 export * from './geometry.js';
 export * from './importers/index.js';
 export * from './layout.js';
+export * from './network.js';
 export * from './pathfinder.js';
 export * from './schema/diagram.js';
 export * from './schema/legacyAdapter.js';

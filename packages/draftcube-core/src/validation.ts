@@ -1,7 +1,27 @@
 import { getCoreIcon } from './catalog/defaultIcons.js';
 import type { ValidationIssue } from './contracts.js';
+import {
+  isIpv4InCidr,
+  isTileInsideZone,
+  isValidCidr,
+  isValidIpAddress,
+  parseIpv4,
+  parseIpv4Cidr
+} from './network.js';
 import { tileKey } from './pathfinder.js';
 import { diagramDocumentSchema } from './schema/diagram.js';
+
+const HOST_SHORTHAND_REGEX = /^\.(\d{1,3})$/;
+
+const isValidNodeIpOrShorthand = (value: string): boolean => {
+  const trimmed = value.trim();
+  const shortMatch = HOST_SHORTHAND_REGEX.exec(trimmed);
+  if (shortMatch?.[1]) {
+    const octet = Number(shortMatch[1]);
+    return Number.isInteger(octet) && octet >= 0 && octet <= 255 && String(octet) === shortMatch[1];
+  }
+  return isValidIpAddress(trimmed);
+};
 
 const collectDuplicateIds = (
   entries: ReadonlyArray<{ id: string }>,
@@ -55,11 +75,26 @@ export const validateDiagram = (input: unknown): ValidationIssue[] => {
   collectDuplicateIds(doc.views, 'view', 'views', issues);
   collectDuplicateIds(doc.colors, 'color', 'colors', issues);
   collectDuplicateIds(doc.customIcons, 'custom icon', 'customIcons', issues);
+  collectDuplicateIds(doc.overlays, 'overlay', 'overlays', issues);
 
+  const itemById = new Map(doc.items.map((i) => [i.id, i]));
   const itemIds = new Set(doc.items.map((i) => i.id));
   const colorIds = new Set(doc.colors.map((c) => c.id));
   const customIconIds = new Set(doc.customIcons.map((i) => i.id));
+  const overlayIds = new Set(doc.overlays.map((o) => o.id));
   const viewById = new Map(doc.views.map((v) => [v.id, v]));
+
+  doc.overlays.forEach((overlay, index) => {
+    if (overlay.cidr && !isValidCidr(overlay.cidr)) {
+      issues.push({
+        code: 'INVALID_CIDR',
+        severity: 'error',
+        message: `Overlay "${overlay.id}" has invalid CIDR "${overlay.cidr}".`,
+        path: `overlays.${index}.cidr`,
+        elementId: overlay.id
+      });
+    }
+  });
 
   doc.items.forEach((item, index) => {
     if (!getCoreIcon(item.icon) && !customIconIds.has(item.icon)) {
@@ -69,6 +104,28 @@ export const validateDiagram = (input: unknown): ValidationIssue[] => {
         message: `Item "${item.id}" references unknown icon "${item.icon}".`,
         path: `items.${index}.icon`,
         elementId: item.id
+      });
+    }
+    if (item.ip && !isValidNodeIpOrShorthand(item.ip)) {
+      issues.push({
+        code: 'INVALID_IP',
+        severity: 'warning',
+        message: `Item "${item.id}" has invalid IP address "${item.ip}".`,
+        path: `items.${index}.ip`,
+        elementId: item.id
+      });
+    }
+    if (item.overlays) {
+      item.overlays.forEach((overlayId, overlayIndex) => {
+        if (!overlayIds.has(overlayId)) {
+          issues.push({
+            code: 'UNKNOWN_OVERLAY',
+            severity: 'warning',
+            message: `Item "${item.id}" references unknown overlay "${overlayId}".`,
+            path: `items.${index}.overlays.${overlayIndex}`,
+            elementId: item.id
+          });
+        }
       });
     }
   });
@@ -211,7 +268,67 @@ export const validateDiagram = (input: unknown): ValidationIssue[] => {
           });
         }
       }
+      if (zone.network) {
+        const { cidr, gateway } = zone.network;
+        const hasValidIpv4Cidr = cidr ? parseIpv4Cidr(cidr) !== null : false;
+        if (cidr && !isValidCidr(cidr)) {
+          issues.push({
+            code: 'INVALID_CIDR',
+            severity: 'error',
+            message: `Zone "${zone.id}" has invalid CIDR "${cidr}".`,
+            path: `${viewPath}.zones.${zoneIndex}.network.cidr`,
+            elementId: zone.id
+          });
+        }
+        if (gateway) {
+          if (!isValidIpAddress(gateway)) {
+            issues.push({
+              code: 'INVALID_IP',
+              severity: 'warning',
+              message: `Zone "${zone.id}" has invalid gateway IP "${gateway}".`,
+              path: `${viewPath}.zones.${zoneIndex}.network.gateway`,
+              elementId: zone.id
+            });
+          } else if (
+            hasValidIpv4Cidr &&
+            cidr &&
+            parseIpv4(gateway) !== null &&
+            !isIpv4InCidr(gateway, cidr)
+          ) {
+            issues.push({
+              code: 'IP_OUTSIDE_ZONE_CIDR',
+              severity: 'warning',
+              message: `Zone "${zone.id}" gateway "${gateway}" falls outside subnet "${cidr}".`,
+              path: `${viewPath}.zones.${zoneIndex}.network.gateway`,
+              elementId: zone.id
+            });
+          }
+        }
+      }
     });
+
+    const ipv4NetworkZones = view.zones.filter(
+      (zone) => zone.network?.cidr && parseIpv4Cidr(zone.network.cidr) !== null
+    );
+    if (ipv4NetworkZones.length > 0) {
+      view.items.forEach((vi, itemIndex) => {
+        const item = itemById.get(vi.id);
+        if (!item?.ip || parseIpv4(item.ip) === null) return;
+        for (const zone of ipv4NetworkZones) {
+          const cidr = zone.network?.cidr;
+          if (!cidr || !isTileInsideZone(vi.tile, zone)) continue;
+          if (!isIpv4InCidr(item.ip, cidr)) {
+            issues.push({
+              code: 'IP_OUTSIDE_ZONE_CIDR',
+              severity: 'warning',
+              message: `Node "${vi.id}" IP "${item.ip}" falls outside zone "${zone.id}" subnet "${cidr}".`,
+              path: `${viewPath}.items.${itemIndex}`,
+              elementId: vi.id
+            });
+          }
+        }
+      });
+    }
 
     const allAnchorIds = new Set(
       view.connectors.flatMap((connector) => connector.anchors.map((anchor) => anchor.id))

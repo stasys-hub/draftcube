@@ -318,7 +318,8 @@ export const infraGraphToDiagram = (
       from: { x: x0, y: 0 },
       to: { x: x0 + 40, y: 40 },
       color: zone.color ?? ZONE_COLOR_CYCLE[idx % ZONE_COLOR_CYCLE.length] ?? 'blue',
-      label: zone.label
+      label: zone.label,
+      ...(zone.network ? { network: zone.network } : {})
     });
   });
 
