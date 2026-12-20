@@ -10,7 +10,7 @@ Draftcube is a self-hostable 2.5D isometric architecture diagram editor with a h
 
 You can draw diagrams manually, import Docker Compose, Podman Quadlets, or Kubernetes/Helm YAML directly into isometric layouts, or let an AI coding agent edit open canvases over WebSocket. Diagrams support nested drill-down views, A* connector routing, animated flows, optional icon packs, and SVG, 2x PNG, or v2 JSON export.
 
-![Draftcube editor screenshot](docs/assets/studio-screenshot.jpg)
+![Draftcube editor screenshot](docs/assets/studio-screenshot.png)
 
 ## Monorepo packages
 
