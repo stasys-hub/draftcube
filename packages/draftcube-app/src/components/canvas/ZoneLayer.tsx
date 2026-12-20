@@ -1,6 +1,7 @@
 import {
   type Coords,
   DEFAULT_TILE_SIZE,
+  formatZoneNetworkBadge,
   isTileInsideZone,
   normalizeBounds,
   type ScreenPoint,
@@ -51,6 +52,8 @@ export interface ZoneLayerProps {
   onDrillIntoView?: (targetViewId: string) => void;
   /** Full horizontal width of one isometric tile in world pixels. */
   tileSize?: number;
+  /** When true (default), zone network badges (VLAN / CIDR) render on the lower-right edge. */
+  showNetworkBadges?: boolean;
 }
 
 interface ActiveZoneResize {
@@ -105,7 +108,8 @@ export function ZoneLayer({
   registerDragCancel,
   linkedViewNames,
   onDrillIntoView,
-  tileSize = DEFAULT_TILE_SIZE
+  tileSize = DEFAULT_TILE_SIZE,
+  showNetworkBadges = true
 }: ZoneLayerProps) {
   const resizeRef = useRef<ActiveZoneResize | null>(null);
   const dragRef = useRef<ActiveZoneDrag | null>(null);
@@ -504,6 +508,44 @@ export function ZoneLayer({
                 </text>
               </g>
             )}
+
+            {showNetworkBadges &&
+              (() => {
+                const networkBadge = formatZoneNetworkBadge(zone.network);
+                if (!networkBadge) return null;
+                const midX = (localBottom.x + localRight.x) / 2;
+                const midY = (localBottom.y + localRight.y) / 2;
+                const tooltipParts = [networkBadge];
+                if (zone.network?.gateway?.trim()) {
+                  tooltipParts.push(`Gateway: ${zone.network.gateway.trim()}`);
+                }
+                if (zone.network?.note?.trim()) {
+                  tooltipParts.push(zone.network.note.trim());
+                }
+                return (
+                  <g
+                    className="draftcube-zone-network-badge"
+                    data-network-badge={networkBadge}
+                    transform={`matrix(0.86, -0.43, 0.86, 0.43, ${midX}, ${midY})`}
+                    pointerEvents="none"
+                  >
+                    <title>{tooltipParts.join(' · ')}</title>
+                    <text
+                      x={0}
+                      y={-7}
+                      textAnchor="middle"
+                      fontFamily="ui-monospace, SFMono-Regular, Menlo, monospace"
+                      fontSize={10.5}
+                      fontWeight={600}
+                      letterSpacing="0.02em"
+                      fill={isDropTarget || isSelected ? 'var(--accent)' : zoneColor}
+                      style={{ userSelect: 'none' }}
+                    >
+                      {networkBadge}
+                    </text>
+                  </g>
+                );
+              })()}
 
             {(() => {
               const linkedViewId = zone.linkedViewId;

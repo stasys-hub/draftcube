@@ -2,6 +2,7 @@ import {
   applyCommands,
   applyTemplateToView,
   autoLayout,
+  type ConnectorCategory,
   type Coords,
   type CustomIcon,
   createDiagramFromTemplate,
@@ -19,6 +20,7 @@ import {
   isoToScreen,
   type LayoutStrategy,
   normalizeBounds,
+  type OverlayNetwork,
   SAFE_ID_REGEX,
   SCHEMA_VERSION,
   validateDiagram,
@@ -578,6 +580,9 @@ export const useEditorStore = create<EditorStoreState>((set, get) => {
     commandPaletteOpen: false,
     settings: { ...DEFAULT_SETTINGS },
     presentation: { ...DEFAULT_PRESENTATION },
+    showNetworkBadges: true,
+    hiddenConnectorCategories: [],
+    showOverlays: true,
 
     syncMode: 'local',
     serverAvailable: false,
@@ -824,6 +829,13 @@ export const useEditorStore = create<EditorStoreState>((set, get) => {
         }
       }
 
+      const existingOverlayIds = new Set(nextDoc.overlays.map((o) => o.id));
+      for (const overlay of imported.overlays) {
+        if (!existingOverlayIds.has(overlay.id)) {
+          nextDoc.overlays.push(structuredClone(overlay));
+        }
+      }
+
       targetView.items = structuredClone(sourceView.items);
       targetView.zones = structuredClone(sourceView.zones);
       targetView.connectors = structuredClone(sourceView.connectors);
@@ -983,6 +995,30 @@ export const useEditorStore = create<EditorStoreState>((set, get) => {
       if (get().activeIconId === iconId) {
         set({ activeIconId: 'core:server' });
       }
+    },
+
+    upsertOverlay: (overlay: OverlayNetwork) => {
+      get().executeCommand({
+        type: 'upsertOverlay',
+        overlay
+      });
+    },
+
+    removeOverlay: (id: string) => {
+      get().executeCommand({
+        type: 'removeOverlay',
+        id
+      });
+    },
+
+    renumberZoneSubnet: (zoneId: string, newCidr: string, updateGateway = true) => {
+      get().executeCommand({
+        type: 'renumberZoneSubnet',
+        viewId: get().activeViewId,
+        zoneId,
+        newCidr,
+        updateGateway
+      });
     },
 
     setSelection: (next: Partial<SelectionState>) => {
@@ -1147,6 +1183,9 @@ export const useEditorStore = create<EditorStoreState>((set, get) => {
           icon: sourceItem?.icon ?? 'core:server',
           ...(sourceItem?.description !== undefined ? { description: sourceItem.description } : {}),
           ...(sourceItem?.tags !== undefined ? { tags: [...sourceItem.tags] } : {}),
+          ...(sourceItem?.ip !== undefined ? { ip: sourceItem.ip } : {}),
+          ...(sourceItem?.subtitle !== undefined ? { subtitle: sourceItem.subtitle } : {}),
+          ...(sourceItem?.overlays !== undefined ? { overlays: [...sourceItem.overlays] } : {}),
           tile: targetTile,
           ...(viewNode.labelHeight !== undefined ? { labelHeight: viewNode.labelHeight } : {}),
           ...(viewNode.iconScale !== undefined ? { iconScale: viewNode.iconScale } : {})
@@ -1169,7 +1208,8 @@ export const useEditorStore = create<EditorStoreState>((set, get) => {
             y: zone.to.y + pasteOffset
           },
           ...(zone.color !== undefined ? { color: zone.color } : {}),
-          ...(zone.label !== undefined ? { label: zone.label } : {})
+          ...(zone.label !== undefined ? { label: zone.label } : {}),
+          ...(zone.network !== undefined ? { network: structuredClone(zone.network) } : {})
         });
       }
 
@@ -1225,7 +1265,9 @@ export const useEditorStore = create<EditorStoreState>((set, get) => {
           style: conn.style,
           direction: conn.direction,
           ...(conn.description !== undefined ? { description: conn.description } : {}),
-          ...(conn.labelPosition !== undefined ? { labelPosition: conn.labelPosition } : {})
+          ...(conn.labelPosition !== undefined ? { labelPosition: conn.labelPosition } : {}),
+          ...(conn.category !== undefined ? { category: conn.category } : {}),
+          ...(conn.speed !== undefined ? { speed: conn.speed } : {})
         });
       }
 
@@ -1293,7 +1335,8 @@ export const useEditorStore = create<EditorStoreState>((set, get) => {
           from: { x: zone.from.x + stepX, y: zone.from.y + stepY },
           to: { x: zone.to.x + stepX, y: zone.to.y + stepY },
           ...(zone.color !== undefined ? { color: zone.color } : {}),
-          ...(zone.label !== undefined ? { label: zone.label } : {})
+          ...(zone.label !== undefined ? { label: zone.label } : {}),
+          ...(zone.network !== undefined ? { network: structuredClone(zone.network) } : {})
         });
       }
 
@@ -2030,6 +2073,19 @@ export const useEditorStore = create<EditorStoreState>((set, get) => {
       saveStoredSettings(nextSettings);
       set({ settings: nextSettings });
     },
+
+    setShowNetworkBadges: (showNetworkBadges: boolean) => set({ showNetworkBadges }),
+
+    toggleConnectorCategoryVisibility: (category: ConnectorCategory) => {
+      const current = get().hiddenConnectorCategories;
+      const exists = current.includes(category);
+      const next = exists ? current.filter((item) => item !== category) : [...current, category];
+      set({ hiddenConnectorCategories: next });
+    },
+
+    resetConnectorLayerFilters: () => set({ hiddenConnectorCategories: [] }),
+
+    setShowOverlays: (showOverlays: boolean) => set({ showOverlays }),
 
     enterPresentation: (options) => {
       clearActiveTransaction();

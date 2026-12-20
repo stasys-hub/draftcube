@@ -1,4 +1,5 @@
 import {
+  type ConnectorCategory,
   type ConnectorLabelCandidate,
   type CustomIcon,
   computeNodeLabelLayout,
@@ -12,6 +13,7 @@ import {
   type ViewNode
 } from '@draftcube/core';
 import { useMemo } from 'react';
+import { formatConnectorLabel, formatNodeSubLabel } from '@/lib/networkLayers';
 import { resolveDiagramColor } from './canvasMath';
 import type { RoutedConnectorEntry } from './connectorRouting';
 import { computeNodeVisualMetrics } from './NodeIconVisual';
@@ -35,6 +37,10 @@ export interface ConnectorLabelLayerProps {
   projectFlatIcons?: boolean;
   /** Whether node descriptions are currently displayed on the canvas. */
   showNodeDescriptions?: boolean;
+  /** Whether node IP/sub-labels are currently displayed on the canvas. */
+  showNetworkBadges?: boolean;
+  /** Optional list of connector link categories hidden from rendering. */
+  hiddenConnectorCategories?: readonly ConnectorCategory[];
 }
 
 const DEFAULT_CONNECTOR_COLOR = '#64748b';
@@ -53,7 +59,9 @@ export function ConnectorLabelLayer({
   selectedConnectorIds,
   tileSize = DEFAULT_TILE_SIZE,
   projectFlatIcons = true,
-  showNodeDescriptions = true
+  showNodeDescriptions = true,
+  showNetworkBadges = true,
+  hiddenConnectorCategories = []
 }: ConnectorLabelLayerProps) {
   const selectedSet = useMemo(() => new Set(selectedConnectorIds), [selectedConnectorIds]);
 
@@ -94,16 +102,20 @@ export function ConnectorLabelLayer({
         nodeId: viewNode.id
       });
 
-      // Node label pill + optional description obstacle
+      // Node label pill + optional sub-label + optional description obstacle
       const pillWidth = Math.max(46, label.length * 6.9 + 16);
+      const subLabelText = showNetworkBadges ? formatNodeSubLabel(item) : '';
+      const subLabelHeight = subLabelText.length > 0 ? 14 : 0;
       const descLines = showNodeDescriptions ? formatNodeDescriptionLines(item?.description) : [];
       const descLineHeight = 11.5;
       const descHeight = descLines.length > 0 ? descLines.length * descLineHeight + 6 : 0;
+      const stackBelowPillHeight =
+        subLabelHeight + (subLabelHeight > 0 && descHeight > 0 ? 3 : 0) + descHeight;
       const labelLayout = computeNodeLabelLayout({
         centerY: c.y,
         activeHalfH: metrics.labelAnchorHalfH,
         labelHeight: viewNode.labelHeight,
-        descHeight
+        descHeight: stackBelowPillHeight
       });
 
       obstacles.push({
@@ -114,12 +126,25 @@ export function ConnectorLabelLayer({
         nodeId: viewNode.id
       });
 
+      if (subLabelHeight > 0) {
+        const subWidth = Math.max(40, Math.min(200, subLabelText.length * 5.8 + 12));
+        obstacles.push({
+          x: c.x - subWidth / 2,
+          y: labelLayout.descTop,
+          width: subWidth,
+          height: subLabelHeight,
+          nodeId: viewNode.id
+        });
+      }
+
       if (descLines.length > 0) {
+        const descBoxTop =
+          subLabelHeight > 0 ? labelLayout.descTop + subLabelHeight + 3 : labelLayout.descTop;
         const maxDescChars = Math.max(...descLines.map((line) => line.length));
         const descWidth = Math.max(pillWidth, Math.min(184, maxDescChars * 5.6 + 14));
         obstacles.push({
           x: c.x - descWidth / 2,
-          y: labelLayout.descTop,
+          y: descBoxTop,
           width: descWidth,
           height: descHeight,
           nodeId: viewNode.id
@@ -128,44 +153,57 @@ export function ConnectorLabelLayer({
     }
 
     return obstacles;
-  }, [customIcons, items, projectFlatIcons, showNodeDescriptions, tileSize, viewNodes]);
+  }, [
+    customIcons,
+    items,
+    projectFlatIcons,
+    showNetworkBadges,
+    showNodeDescriptions,
+    tileSize,
+    viewNodes
+  ]);
 
   const resolvedLabels = useMemo(() => {
+    const hiddenSet =
+      hiddenConnectorCategories.length > 0 ? new Set(hiddenConnectorCategories) : null;
     const candidates: ConnectorLabelCandidate[] = [];
-    const entryById = new Map<string, RoutedConnectorEntry>();
+    const entryById = new Map<string, { entry: RoutedConnectorEntry; text: string }>();
 
     for (const entry of routedEntries) {
-      const descText = entry.connector.description?.trim() ?? '';
-      if (descText.length === 0) continue;
+      if (hiddenSet && entry.connector.category && hiddenSet.has(entry.connector.category)) {
+        continue;
+      }
+      const labelText = formatConnectorLabel(entry.connector);
+      if (labelText.length === 0) continue;
       const endpointNodeIds = entry.connector.anchors
         .map((anchor) => anchor.ref.item)
         .filter((id): id is string => typeof id === 'string');
       candidates.push({
         id: entry.connector.id,
-        text: descText,
+        text: labelText,
         points: entry.points,
         ...(entry.connector.labelPosition !== undefined
           ? { explicitPosition: entry.connector.labelPosition }
           : {}),
         ...(endpointNodeIds.length > 0 ? { endpointNodeIds } : {})
       });
-      entryById.set(entry.connector.id, entry);
+      entryById.set(entry.connector.id, { entry, text: labelText });
     }
 
     if (candidates.length === 0) return [];
 
     return resolveConnectorLabelPlacements(candidates, nodeObstacles)
       .map((resolved) => {
-        const entry = entryById.get(resolved.id);
-        if (!entry) return null;
+        const matched = entryById.get(resolved.id);
+        if (!matched) return null;
         return {
           resolved,
-          connector: entry.connector,
-          text: entry.connector.description?.trim() ?? ''
+          connector: matched.entry.connector,
+          text: matched.text
         };
       })
       .filter((item): item is NonNullable<typeof item> => item !== null);
-  }, [nodeObstacles, routedEntries]);
+  }, [hiddenConnectorCategories, nodeObstacles, routedEntries]);
 
   if (resolvedLabels.length === 0) {
     return null;

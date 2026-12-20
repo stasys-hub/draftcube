@@ -1,4 +1,4 @@
-import { FileText, Grid3x3, Hand, Layers, Moon, MousePointer2, Sun } from 'lucide-react';
+import { FileText, Grid3x3, Hand, Layers, Moon, MousePointer2, Network, Sun } from 'lucide-react';
 import { SectionLabel, SegmentedControl, Separator, Switch } from '@/components/ui/primitives';
 import { cn } from '@/lib/cn';
 import { useEditorStore } from '@/store/editorStore';
@@ -27,6 +27,8 @@ const WHEEL_BEHAVIOR_HINTS: Readonly<Record<WheelBehavior, string>> = {
 export const SettingsPanel = () => {
   const settings = useEditorStore((s) => s.settings);
   const updateSettings = useEditorStore((s) => s.updateSettings);
+  const showNetworkBadges = useEditorStore((s) => s.showNetworkBadges);
+  const setShowNetworkBadges = useEditorStore((s) => s.setShowNetworkBadges);
 
   return (
     <div className="flex flex-col gap-4">
@@ -94,6 +96,24 @@ export const SettingsPanel = () => {
           checked={settings.showNodeDescriptions}
           onCheckedChange={(showNodeDescriptions) => updateSettings({ showNodeDescriptions })}
           ariaLabel="Show Node Descriptions"
+        />
+      </div>
+
+      {/* Optional network badges (zone VLAN/CIDR and node IP/sub-labels) */}
+      <div className="flex items-center justify-between gap-2">
+        <div className="flex items-center gap-2">
+          <Network className="h-4 w-4 text-[var(--text-secondary)]" />
+          <div>
+            <p className="text-xs font-medium text-[var(--text-primary)]">Show network badges</p>
+            <p className="text-[11px] text-[var(--text-muted)]">
+              Show zone VLAN/CIDR and node IP labels
+            </p>
+          </div>
+        </div>
+        <Switch
+          checked={showNetworkBadges}
+          onCheckedChange={setShowNetworkBadges}
+          ariaLabel="Show network badges"
         />
       </div>
 

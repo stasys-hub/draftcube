@@ -1,5 +1,6 @@
 import {
   type Connector,
+  type ConnectorCategory,
   type Coords,
   DEFAULT_TILE_SIZE,
   type DiagramCommand,
@@ -507,22 +508,32 @@ export const buildConnectNodesCommand = (
   connector: Connector,
   sourceItemId: string,
   targetItemId: string,
-  waypoints: readonly Coords[]
-): DiagramCommand => ({
-  type: 'connectNodes',
-  viewId,
-  id: connector.id,
-  sourceItemId,
-  targetItemId,
-  waypoints: waypoints.map((tile) => ({ x: tile.x, y: tile.y })),
-  width: connector.width,
-  style: connector.style,
-  direction: connector.direction,
-  ...(connector.color !== undefined ? { color: connector.color } : {}),
-  ...(connector.description !== undefined ? { description: connector.description } : {}),
-  ...(connector.labelPosition !== undefined ? { labelPosition: connector.labelPosition } : {}),
-  ...(connector.animated ? { animated: true } : {})
-});
+  waypoints: readonly Coords[],
+  overrides?: {
+    category?: ConnectorCategory | null;
+    speed?: string | null;
+  }
+): DiagramCommand => {
+  const category = overrides?.category !== undefined ? overrides.category : connector.category;
+  const speed = overrides?.speed !== undefined ? overrides.speed : connector.speed;
+  return {
+    type: 'connectNodes',
+    viewId,
+    id: connector.id,
+    sourceItemId,
+    targetItemId,
+    waypoints: waypoints.map((tile) => ({ x: tile.x, y: tile.y })),
+    width: connector.width,
+    style: connector.style,
+    direction: connector.direction,
+    ...(connector.color !== undefined ? { color: connector.color } : {}),
+    ...(connector.description !== undefined ? { description: connector.description } : {}),
+    ...(connector.labelPosition !== undefined ? { labelPosition: connector.labelPosition } : {}),
+    ...(connector.animated ? { animated: true } : {}),
+    ...(category !== undefined ? { category } : {}),
+    ...(speed !== undefined ? { speed } : {})
+  };
+};
 
 /**
  * Finds the index (`0 .. anchorPoints.length - 2`) of the anchor-to-anchor segment closest
