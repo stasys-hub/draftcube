@@ -1090,4 +1090,83 @@ describe('Wave 3A Canvas Interactive UX', () => {
       expect(posH === 0.5 && posV === 0.5).toBe(false);
     });
   });
+
+  describe('Trackpad Pan & Wheel Zoom', () => {
+    it('pans on two-finger trackpad swipes, keeps momentum panning, and zooms on pinch or mouse wheel in auto mode', () => {
+      render(<IsometricCanvas />);
+      const canvas = screen.getByTestId('isometric-canvas');
+      vi.spyOn(canvas, 'getBoundingClientRect').mockReturnValue({
+        x: 0,
+        y: 0,
+        left: 0,
+        top: 0,
+        width: 800,
+        height: 600,
+        right: 800,
+        bottom: 600,
+        toJSON: () => ({})
+      } as DOMRect);
+
+      // Two-finger diagonal swipe -> pan without changing zoom
+      fireEvent.wheel(canvas, { deltaX: 18, deltaY: -24, clientX: 400, clientY: 300 });
+      expect(useEditorStore.getState().viewport).toEqual({ panX: -18, panY: 24, zoom: 1 });
+
+      // Momentum tail frame hitting deltaY=120 right after swipe stays in pan mode
+      fireEvent.wheel(canvas, { deltaX: 0, deltaY: 120, clientX: 400, clientY: 300 });
+      expect(useEditorStore.getState().viewport).toEqual({ panX: -18, panY: -96, zoom: 1 });
+
+      // Trackpad pinch (ctrlKey: true) -> zooms in
+      fireEvent.wheel(canvas, { deltaY: -20, ctrlKey: true, clientX: 400, clientY: 300 });
+      expect(useEditorStore.getState().viewport.zoom).toBeGreaterThan(1);
+    });
+
+    it('zooms on discrete mouse wheel ticks in auto mode', () => {
+      render(<IsometricCanvas />);
+      const canvas = screen.getByTestId('isometric-canvas');
+      vi.spyOn(canvas, 'getBoundingClientRect').mockReturnValue({
+        x: 0,
+        y: 0,
+        left: 0,
+        top: 0,
+        width: 800,
+        height: 600,
+        right: 800,
+        bottom: 600,
+        toJSON: () => ({})
+      } as DOMRect);
+
+      fireEvent.wheel(canvas, { deltaX: 0, deltaY: -120, clientX: 400, clientY: 300 });
+      expect(useEditorStore.getState().viewport.zoom).toBeGreaterThan(1);
+    });
+
+    it('respects explicit trackpad and mouse wheelBehavior settings', () => {
+      render(<IsometricCanvas />);
+      const canvas = screen.getByTestId('isometric-canvas');
+      vi.spyOn(canvas, 'getBoundingClientRect').mockReturnValue({
+        x: 0,
+        y: 0,
+        left: 0,
+        top: 0,
+        width: 800,
+        height: 600,
+        right: 800,
+        bottom: 600,
+        toJSON: () => ({})
+      } as DOMRect);
+
+      // Explicit trackpad mode: even notch-like deltaY=120 pans
+      act(() => {
+        useEditorStore.getState().updateSettings({ wheelBehavior: 'trackpad' });
+      });
+      fireEvent.wheel(canvas, { deltaX: 0, deltaY: 120, clientX: 400, clientY: 300 });
+      expect(useEditorStore.getState().viewport).toEqual({ panX: 0, panY: -120, zoom: 1 });
+
+      // Explicit mouse mode: even small diagonal swipe zooms
+      act(() => {
+        useEditorStore.getState().updateSettings({ wheelBehavior: 'mouse' });
+      });
+      fireEvent.wheel(canvas, { deltaX: 10, deltaY: -15, clientX: 400, clientY: 300 });
+      expect(useEditorStore.getState().viewport.zoom).toBeGreaterThan(1);
+    });
+  });
 });

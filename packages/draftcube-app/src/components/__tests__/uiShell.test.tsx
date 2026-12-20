@@ -12,6 +12,7 @@ import { AiLayoutPanel, resolveMcpServerOrigin } from '@/components/sidebar/pane
 import { DiagramsPanel } from '@/components/sidebar/panels/DiagramsPanel';
 import { ImportExportPanel } from '@/components/sidebar/panels/ImportExportPanel';
 import { LayersPanel } from '@/components/sidebar/panels/LayersPanel';
+import { SettingsPanel } from '@/components/sidebar/panels/SettingsPanel';
 import { WorkspaceModals } from '@/components/sidebar/WorkspaceModals';
 import { WorkspacePanel } from '@/components/sidebar/WorkspacePanel';
 import * as exportService from '@/services/exportService';
@@ -87,6 +88,7 @@ describe('Wave 3 UI Shell', () => {
         projectFlatIcons: true,
         showNodeDescriptions: true,
         emptyDragBehavior: 'marquee',
+        wheelBehavior: 'auto',
         sidebarCollapsed: false
       }
     });
@@ -1199,6 +1201,26 @@ stringData:
       await waitFor(() => {
         expect(screen.getByTestId('infra-import-preview')).toHaveTextContent('1 nodes');
       });
+    });
+  });
+
+  describe('SettingsPanel', () => {
+    it('switches Scroll & Trackpad wheelBehavior between Auto, Trackpad, and Mouse', () => {
+      render(<SettingsPanel />);
+
+      const autoBtn = screen.getByRole('button', { name: 'Auto' });
+      const trackpadBtn = screen.getByRole('button', { name: 'Trackpad' });
+      const mouseBtn = screen.getByRole('button', { name: 'Mouse' });
+
+      expect(autoBtn).toHaveAttribute('aria-pressed', 'true');
+
+      fireEvent.click(trackpadBtn);
+      expect(useEditorStore.getState().settings.wheelBehavior).toBe('trackpad');
+      expect(trackpadBtn).toHaveAttribute('aria-pressed', 'true');
+
+      fireEvent.click(mouseBtn);
+      expect(useEditorStore.getState().settings.wheelBehavior).toBe('mouse');
+      expect(mouseBtn).toHaveAttribute('aria-pressed', 'true');
     });
   });
 });

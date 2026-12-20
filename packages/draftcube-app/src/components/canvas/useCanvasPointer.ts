@@ -16,6 +16,7 @@ import type { ConnectorDraft } from './ConnectorLayer';
 import {
   type CanvasRect,
   clampZoom,
+  classifyWheelGesture,
   createElementId,
   getMarqueeIntersectingNodes,
   type MarqueeRect,
@@ -58,6 +59,7 @@ const MIN_ZOOM_EPSILON = 0.001;
 const ZOOM_OUT_DRILL_THRESHOLD = 140;
 const ZOOM_OUT_OVERSCROLL_RESET_MS = 450;
 const ZOOM_OUT_DRILL_COOLDOWN_MS = 650;
+const TRACKPAD_PAN_SESSION_MS = 250;
 
 export interface UseCanvasPointerOptions {
   /** Container ref used to attach the native non-passive wheel zoom listener. */
@@ -159,6 +161,7 @@ export function useCanvasPointer({
   const zoomOutOverscrollRef = useRef(0);
   const lastWheelOutAtRef = useRef(0);
   const lastAutoDrillOutAtRef = useRef(0);
+  const lastTrackpadPanAtRef = useRef(0);
 
   const registerDragCancel = useCallback((cancel: (() => void) | null) => {
     activeDragCancelRef.current = cancel;
@@ -205,29 +208,44 @@ export function useCanvasPointer({
     }
   }, [onDismissOverlays, tool]);
 
-  // Native non-passive wheel listener for zoom-to-cursor without browser scroll/zoom conflict.
+  // Native non-passive wheel listener supporting trackpad two-finger pan, pinch-to-zoom, and mouse wheel zoom.
   useEffect(() => {
     const element = containerRef.current;
     if (!element) return;
 
     const handleWheel = (event: WheelEvent) => {
       event.preventDefault();
+      const store = useEditorStore.getState();
+      const now = Date.now();
+      const isTrackpadPanActive = now - lastTrackpadPanAtRef.current < TRACKPAD_PAN_SESSION_MS;
+      const action = classifyWheelGesture(event, store.settings.wheelBehavior, {
+        isTrackpadPanActive
+      });
+
+      if (action.type === 'pan') {
+        lastTrackpadPanAtRef.current = now;
+        zoomOutOverscrollRef.current = 0;
+        store.setViewport({
+          panX: store.viewport.panX + action.dx,
+          panY: store.viewport.panY + action.dy
+        });
+        return;
+      }
+
       const rect = element.getBoundingClientRect();
       const width = rect.width > 0 ? rect.width : canvasSize.width;
       const height = rect.height > 0 ? rect.height : canvasSize.height;
       const pointerX = event.clientX - rect.left;
       const pointerY = event.clientY - rect.top;
 
-      const store = useEditorStore.getState();
-      const clampedDelta = Math.max(-120, Math.min(120, event.deltaY));
-      const sensitivity = event.ctrlKey ? 0.008 : 0.0018;
+      const clampedDelta = Math.max(-120, Math.min(120, action.deltaY));
+      const sensitivity = action.isPinch ? 0.008 : 0.0018;
       const zoomFactor = Math.exp(-clampedDelta * sensitivity);
       const prevZoom = store.viewport.zoom;
       const nextZoom = clampZoom(prevZoom * zoomFactor);
 
       // In a nested detail view, scrolling further out once already at minimum zoom (25%)
       // smoothly zooms back out to the parent view (with a momentum cooldown to prevent double jumps).
-      const now = Date.now();
       if (clampedDelta <= 0 || now - lastWheelOutAtRef.current > ZOOM_OUT_OVERSCROLL_RESET_MS) {
         zoomOutOverscrollRef.current = 0;
       }
@@ -240,7 +258,7 @@ export function useCanvasPointer({
         );
         if (hasValidParent && now - lastAutoDrillOutAtRef.current >= ZOOM_OUT_DRILL_COOLDOWN_MS) {
           lastWheelOutAtRef.current = now;
-          const weight = event.ctrlKey ? 3.5 : 1;
+          const weight = action.isPinch ? 3.5 : 1;
           zoomOutOverscrollRef.current += clampedDelta * weight;
           if (zoomOutOverscrollRef.current >= ZOOM_OUT_DRILL_THRESHOLD) {
             zoomOutOverscrollRef.current = 0;
@@ -256,8 +274,19 @@ export function useCanvasPointer({
       store.zoomAtScreenPoint(nextZoom, pointerX, pointerY, width, height);
     };
 
+    // Prevent Safari's native page-level pinch-zoom from fighting canvas trackpad gestures.
+    const preventSafariGesture = (event: Event) => {
+      event.preventDefault();
+    };
+
     element.addEventListener('wheel', handleWheel, { passive: false });
-    return () => element.removeEventListener('wheel', handleWheel);
+    element.addEventListener('gesturestart', preventSafariGesture, { passive: false });
+    element.addEventListener('gesturechange', preventSafariGesture, { passive: false });
+    return () => {
+      element.removeEventListener('wheel', handleWheel);
+      element.removeEventListener('gesturestart', preventSafariGesture);
+      element.removeEventListener('gesturechange', preventSafariGesture);
+    };
   }, [canvasSize.height, canvasSize.width, containerRef]);
 
   const shouldSuppressClick = useCallback(

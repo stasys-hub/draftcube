@@ -4,6 +4,7 @@ import type { ViewportState } from '@/types/editor';
 import {
   type CanvasRect,
   clampZoom,
+  classifyWheelGesture,
   computeZoomedViewport,
   extractConnectorRoute,
   findClosestAnchorSegmentIndex,
@@ -342,6 +343,114 @@ describe('canvasMath', () => {
         { x: 2, y: 1 },
         { x: 3, y: 1 }
       ]);
+    });
+  });
+
+  describe('classifyWheelGesture', () => {
+    const baseEvent = {
+      deltaX: 0,
+      deltaY: 0,
+      deltaMode: 0,
+      ctrlKey: false,
+      metaKey: false,
+      shiftKey: false
+    };
+
+    it('always zooms on ctrlKey (trackpad pinch) or metaKey across all modes', () => {
+      for (const mode of ['auto', 'trackpad', 'mouse'] as const) {
+        expect(classifyWheelGesture({ ...baseEvent, deltaY: -12, ctrlKey: true }, mode)).toEqual({
+          type: 'zoom',
+          deltaY: -12,
+          isPinch: true
+        });
+
+        expect(classifyWheelGesture({ ...baseEvent, deltaY: 24, metaKey: true }, mode)).toEqual({
+          type: 'zoom',
+          deltaY: 24,
+          isPinch: false
+        });
+      }
+    });
+
+    it('always zooms in mouse mode and always pans in trackpad mode', () => {
+      expect(classifyWheelGesture({ ...baseEvent, deltaX: 14, deltaY: 18 }, 'mouse')).toEqual({
+        type: 'zoom',
+        deltaY: 18,
+        isPinch: false
+      });
+
+      expect(classifyWheelGesture({ ...baseEvent, deltaY: 120 }, 'trackpad')).toEqual({
+        type: 'pan',
+        dx: 0,
+        dy: -120
+      });
+
+      expect(classifyWheelGesture({ ...baseEvent, deltaY: 3, deltaMode: 1 }, 'trackpad')).toEqual({
+        type: 'pan',
+        dx: 0,
+        dy: -48
+      });
+
+      expect(
+        classifyWheelGesture({ ...baseEvent, deltaY: 40, shiftKey: true }, 'trackpad')
+      ).toEqual({ type: 'pan', dx: -40, dy: 0 });
+    });
+
+    it('auto-detects trackpad two-finger swipes as pan and discrete mouse wheel ticks as zoom', () => {
+      // Diagonal two-finger swipe -> pan
+      expect(classifyWheelGesture({ ...baseEvent, deltaX: 16, deltaY: -22 }, 'auto')).toEqual({
+        type: 'pan',
+        dx: -16,
+        dy: 22
+      });
+
+      // Gentle vertical trackpad scroll -> pan
+      expect(classifyWheelGesture({ ...baseEvent, deltaY: 12 }, 'auto')).toEqual({
+        type: 'pan',
+        dx: 0,
+        dy: -12
+      });
+
+      // Fractional HiDPI delta -> pan
+      expect(classifyWheelGesture({ ...baseEvent, deltaY: 42.5 }, 'auto')).toEqual({
+        type: 'pan',
+        dx: 0,
+        dy: -42.5
+      });
+
+      // Fast vertical trackpad swipe (non-notch delta) -> pan
+      expect(classifyWheelGesture({ ...baseEvent, deltaY: 55 }, 'auto')).toEqual({
+        type: 'pan',
+        dx: 0,
+        dy: -55
+      });
+
+      // Discrete mouse wheel notch (Chrome / Windows / macOS / Playwright) -> zoom
+      expect(classifyWheelGesture({ ...baseEvent, deltaY: 120 }, 'auto')).toEqual({
+        type: 'zoom',
+        deltaY: 120,
+        isPinch: false
+      });
+      expect(classifyWheelGesture({ ...baseEvent, deltaY: -100 }, 'auto')).toEqual({
+        type: 'zoom',
+        deltaY: -100,
+        isPinch: false
+      });
+
+      // Firefox DOM_DELTA_LINE mouse wheel -> zoom
+      expect(classifyWheelGesture({ ...baseEvent, deltaY: 3, deltaMode: 1 }, 'auto')).toEqual({
+        type: 'zoom',
+        deltaY: 3,
+        isPinch: false
+      });
+    });
+
+    it('keeps trackpad momentum frames panning while a trackpad pan session is active', () => {
+      expect(
+        classifyWheelGesture({ ...baseEvent, deltaY: 120 }, 'auto', {
+          isTrackpadPanActive: true
+        })
+      ).toEqual({ type: 'pan', dx: 0, dy: -120 });
     });
   });
 });
