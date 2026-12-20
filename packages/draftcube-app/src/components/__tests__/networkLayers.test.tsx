@@ -1,8 +1,16 @@
-import { applyCommands, createEmptyDiagram, type DiagramDocument } from '@draftcube/core';
+import {
+  applyCommands,
+  createEmptyDiagram,
+  DEFAULT_TILE_SIZE,
+  type DiagramDocument,
+  normalizeBounds,
+  type ZoneNetworkBadgeEdge
+} from '@draftcube/core';
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { ConnectorLabelLayer } from '@/components/canvas/ConnectorLabelLayer';
 import { ConnectorLayer } from '@/components/canvas/ConnectorLayer';
+import { getIsoDiamondPoints } from '@/components/canvas/canvasMath';
 import { routeViewConnectors } from '@/components/canvas/connectorRouting';
 import { IsometricCanvas } from '@/components/canvas/IsometricCanvas';
 import { NodeLayer } from '@/components/canvas/NodeLayer';
@@ -180,6 +188,30 @@ describe('ADR-0015 Network Zones, Node IP Metadata, Link Categories & Overlays',
       expect(pastedConn?.category).toBe('storage');
       expect(pastedConn?.speed).toBe('10G');
     });
+
+    it('populates the active view when applying the homelab-network starter template', () => {
+      useEditorStore.getState().setDocument(createEmptyDiagram('Blank', 'blank-net'), {
+        id: 'blank-net',
+        markClean: true
+      });
+
+      useEditorStore.getState().applyTemplateToActiveView('homelab-network');
+
+      const state = useEditorStore.getState();
+      const view = state.document.views.find((v) => v.id === state.activeViewId);
+      expect(view).toBeDefined();
+      expect(state.document.overlays.map((o) => o.id)).toEqual(['tailscale', 'wireguard']);
+      expect(view?.zones).toHaveLength(3);
+      expect(view?.zones.every((zone) => Boolean(zone.network))).toBe(true);
+      expect(view?.zones.map((zone) => zone.network?.badgeEdge)).toEqual([
+        'bottom-right',
+        'bottom-left',
+        'top-right'
+      ]);
+      expect(state.document.items.some((item) => Boolean(item.ip))).toBe(true);
+      expect(new Set(view?.connectors.map((c) => c.category).filter(Boolean)).size).toBe(6);
+      expect(state.validationIssues).toEqual([]);
+    });
   });
 
   describe('ZoneInspector network editing & renumbering', () => {
@@ -213,6 +245,52 @@ describe('ADR-0015 Network Zones, Node IP Metadata, Link Categories & Overlays',
 
       fireEvent.click(toggle);
       expect(useEditorStore.getState().document.views[0]?.zones[0]?.network).toEqual({});
+    });
+
+    it('cycles badgeEdge clockwise with the rotate button, selects edges directly, and preserves badgeEdge on field edits', () => {
+      useEditorStore.getState().setSelection({ zoneIds: ['vlan-20'] });
+      render(<RightInspector />);
+
+      const rotateBtn = screen.getByRole('button', { name: 'Cycle network badge edge' });
+      const edgeLabel = screen.getByTestId('zone-badge-edge-label');
+      const getBadgeEdge = () =>
+        useEditorStore.getState().document.views[0]?.zones[0]?.network?.badgeEdge;
+
+      expect(edgeLabel.textContent).toBe('Bottom-Right');
+      expect(
+        screen.getByRole('button', { name: 'Bottom-Right badge edge' }).getAttribute('aria-pressed')
+      ).toBe('true');
+
+      fireEvent.click(rotateBtn);
+      expect(getBadgeEdge()).toBe('bottom-left');
+      expect(edgeLabel.textContent).toBe('Bottom-Left');
+
+      fireEvent.click(rotateBtn);
+      expect(getBadgeEdge()).toBe('top-left');
+      expect(edgeLabel.textContent).toBe('Top-Left');
+
+      fireEvent.click(rotateBtn);
+      expect(getBadgeEdge()).toBe('top-right');
+      expect(edgeLabel.textContent).toBe('Top-Right');
+
+      fireEvent.click(rotateBtn);
+      expect(getBadgeEdge()).toBe('bottom-right');
+      expect(edgeLabel.textContent).toBe('Bottom-Right');
+
+      // Direct click selection on the isometric diamond SVG.
+      const topLeftEdge = screen.getByRole('button', { name: 'Top-Left badge edge' });
+      fireEvent.click(topLeftEdge);
+      expect(getBadgeEdge()).toBe('top-left');
+      expect(topLeftEdge.getAttribute('aria-pressed')).toBe('true');
+      expect(edgeLabel.textContent).toBe('Top-Left');
+
+      // Editing VLAN/note must preserve badgeEdge.
+      const noteInput = screen.getByLabelText('Policy / Note') as HTMLInputElement;
+      fireEvent.change(noteInput, { target: { value: 'Updated note' } });
+      fireEvent.blur(noteInput);
+      const updatedNetwork = useEditorStore.getState().document.views[0]?.zones[0]?.network;
+      expect(updatedNetwork?.note).toBe('Updated note');
+      expect(updatedNetwork?.badgeEdge).toBe('top-left');
     });
   });
 
@@ -348,6 +426,75 @@ describe('ADR-0015 Network Zones, Node IP Metadata, Link Categories & Overlays',
         </svg>
       );
       expect(container.querySelector('.draftcube-zone-network-badge')).toBeNull();
+    });
+
+    it('renders data-badge-edge and matching isometric matrix transform for all 4 edges', () => {
+      const doc = useEditorStore.getState().document;
+      const baseView = doc.views[0];
+      const baseZone = baseView?.zones[0];
+      if (!baseView || !baseZone?.network) throw new Error('missing zone');
+
+      const { from, to } = normalizeBounds(baseZone.from, baseZone.to);
+      const [top, right, bottom, left] = getIsoDiamondPoints(from, to, DEFAULT_TILE_SIZE);
+      const localTop = { x: top.x - top.x, y: top.y - top.y };
+      const localRight = { x: right.x - top.x, y: right.y - top.y };
+      const localBottom = { x: bottom.x - top.x, y: bottom.y - top.y };
+      const localLeft = { x: left.x - top.x, y: left.y - top.y };
+
+      const cases: Array<{
+        edge: ZoneNetworkBadgeEdge;
+        expectedTransform: string;
+        expectedY: string;
+      }> = [
+        {
+          edge: 'bottom-right',
+          expectedTransform: `matrix(0.86, -0.43, 0.86, 0.43, ${(localBottom.x + localRight.x) / 2}, ${(localBottom.y + localRight.y) / 2})`,
+          expectedY: '-7'
+        },
+        {
+          edge: 'bottom-left',
+          expectedTransform: `matrix(0.86, 0.43, -0.86, 0.43, ${(localLeft.x + localBottom.x) / 2}, ${(localLeft.y + localBottom.y) / 2})`,
+          expectedY: '-7'
+        },
+        {
+          edge: 'top-left',
+          expectedTransform: `matrix(0.86, -0.43, 0.86, 0.43, ${(localLeft.x + localTop.x) / 2}, ${(localLeft.y + localTop.y) / 2})`,
+          expectedY: '14'
+        },
+        {
+          edge: 'top-right',
+          expectedTransform: `matrix(0.86, 0.43, -0.86, 0.43, ${(localTop.x + localRight.x) / 2}, ${(localTop.y + localRight.y) / 2})`,
+          expectedY: '14'
+        }
+      ];
+
+      for (const testCase of cases) {
+        const zoneWithEdge = {
+          ...baseZone,
+          network: { ...baseZone.network, badgeEdge: testCase.edge }
+        };
+        const { container, unmount } = render(
+          <svg role="img" aria-label={`zone ${testCase.edge}`}>
+            <ZoneLayer
+              zones={[zoneWithEdge]}
+              viewId={baseView.id}
+              colorMap={new Map()}
+              tool="select"
+              selectedZoneIds={[]}
+              getCanvasRect={() => ({ left: 0, top: 0, width: 800, height: 600 })}
+              shouldSuppressClick={() => false}
+              isSpacePanning={false}
+              showNetworkBadges
+            />
+          </svg>
+        );
+        const badgeGroup = container.querySelector('.draftcube-zone-network-badge');
+        const badgeText = badgeGroup?.querySelector('text');
+        expect(badgeGroup?.getAttribute('transform')).toBe(testCase.expectedTransform);
+        expect(badgeText?.getAttribute('data-badge-edge')).toBe(testCase.edge);
+        expect(badgeText?.getAttribute('y')).toBe(testCase.expectedY);
+        unmount();
+      }
     });
 
     it('renders node sub-labels and overlay dots and respects showNetworkBadges / showOverlays', () => {

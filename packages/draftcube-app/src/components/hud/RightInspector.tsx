@@ -15,15 +15,29 @@ import {
   MAX_ICON_SCALE,
   MIN_ICON_SCALE,
   type NodeItem,
+  nextZoneNetworkBadgeEdge,
   parseIpv4Cidr,
   resolveEffectiveIconScale,
   type TextBox,
   type ViewNode,
+  ZONE_NETWORK_BADGE_EDGES,
   type Zone,
-  type ZoneNetwork
+  type ZoneNetwork,
+  type ZoneNetworkBadgeEdge
 } from '@draftcube/core';
 import DOMPurify from 'dompurify';
-import { Copy, Eye, Network, Pencil, Plus, RefreshCw, Trash2, X, ZoomIn } from 'lucide-react';
+import {
+  Copy,
+  Eye,
+  Network,
+  Pencil,
+  Plus,
+  RefreshCw,
+  RotateCw,
+  Trash2,
+  X,
+  ZoomIn
+} from 'lucide-react';
 import type React from 'react';
 import { useEffect, useMemo, useState } from 'react';
 import { buildConnectNodesCommand, extractConnectorRoute } from '@/components/canvas/canvasMath';
@@ -903,6 +917,23 @@ const NodeInspector = ({ viewId, nodeItem, viewNode }: NodeInspectorProps) => {
   );
 };
 
+const BADGE_EDGE_LABELS: Record<ZoneNetworkBadgeEdge, string> = {
+  'bottom-right': 'Bottom-Right',
+  'bottom-left': 'Bottom-Left',
+  'top-left': 'Top-Left',
+  'top-right': 'Top-Right'
+};
+
+const BADGE_DIAMOND_EDGES: Record<
+  ZoneNetworkBadgeEdge,
+  { x1: number; y1: number; x2: number; y2: number }
+> = {
+  'top-left': { x1: 10, y1: 26, x2: 44, y2: 9 },
+  'top-right': { x1: 44, y1: 9, x2: 78, y2: 26 },
+  'bottom-right': { x1: 44, y1: 43, x2: 78, y2: 26 },
+  'bottom-left': { x1: 10, y1: 26, x2: 44, y2: 43 }
+};
+
 interface ZoneInspectorProps {
   viewId: string;
   zone: Zone;
@@ -956,6 +987,9 @@ const ZoneInspector = ({ viewId, zone, colors }: ZoneInspectorProps) => {
     const rawCidr = (overrides?.cidr ?? cidrDraft).trim();
     const rawGateway = (overrides?.gateway ?? gatewayDraft).trim();
     const rawNote = (overrides?.note ?? noteDraft).trim();
+    const nextBadgeEdge = (overrides?.badgeEdge ?? zone.network?.badgeEdge) as
+      | ZoneNetworkBadgeEdge
+      | undefined;
 
     const parsedVlan = rawVlan.length > 0 ? Number.parseInt(rawVlan, 10) : undefined;
     const validVlan =
@@ -970,10 +1004,17 @@ const ZoneInspector = ({ viewId, zone, colors }: ZoneInspectorProps) => {
       ...(validVlan !== undefined ? { vlanId: validVlan } : {}),
       ...(rawCidr.length > 0 ? { cidr: rawCidr } : {}),
       ...(rawGateway.length > 0 ? { gateway: rawGateway } : {}),
-      ...(rawNote.length > 0 ? { note: rawNote } : {})
+      ...(rawNote.length > 0 ? { note: rawNote } : {}),
+      ...(nextBadgeEdge ? { badgeEdge: nextBadgeEdge } : {})
     };
     commitZone({ network: nextNetwork });
   };
+
+  const currentBadgeEdge: ZoneNetworkBadgeEdge = zone.network?.badgeEdge ?? 'bottom-right';
+  const orderedDiamondEdges = [
+    ...ZONE_NETWORK_BADGE_EDGES.filter((edge) => edge !== currentBadgeEdge),
+    currentBadgeEdge
+  ];
 
   const isNetworkEnabled = Boolean(zone.network);
   const trimmedCidrDraft = cidrDraft.trim();
@@ -1167,6 +1208,104 @@ const ZoneInspector = ({ viewId, zone, colors }: ZoneInspectorProps) => {
                 }}
                 placeholder="e.g. Isolated IoT VLAN"
               />
+            </div>
+
+            <div className="flex flex-col gap-1 pt-0.5">
+              <span className="text-[10.5px] font-medium text-[var(--text-muted)]">
+                Badge Position
+              </span>
+              <div className="flex items-center gap-2.5 rounded-lg border border-[var(--border-subtle)] bg-[var(--surface-elevated)] px-2.5 py-1.5">
+                <button
+                  type="button"
+                  aria-label="Cycle network badge edge"
+                  title="Cycle badge edge clockwise"
+                  onClick={() =>
+                    commitNetworkPatch({
+                      badgeEdge: nextZoneNetworkBadgeEdge(currentBadgeEdge)
+                    })
+                  }
+                  className={cn(
+                    'flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-[var(--border-subtle)]',
+                    'bg-[var(--surface-subtle)] text-[var(--text-primary)] transition-all cursor-pointer',
+                    'hover:border-[var(--accent)] hover:bg-[var(--accent-soft)] hover:text-[var(--accent)]',
+                    'active:scale-95 active:rotate-45',
+                    'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)]'
+                  )}
+                >
+                  <RotateCw className="h-3.5 w-3.5" />
+                </button>
+
+                {/* biome-ignore lint/a11y/useSemanticElements: SVG container groups interactive edge segments; fieldset is invalid for inline SVG. */}
+                <svg
+                  viewBox="0 0 88 52"
+                  className="h-[46px] w-[78px] shrink-0 overflow-visible"
+                  role="group"
+                  aria-label="Network badge edge selector"
+                >
+                  <polygon
+                    points="44,9 78,26 44,43 10,26"
+                    fill="var(--accent)"
+                    fillOpacity={0.08}
+                    stroke="none"
+                  />
+                  {orderedDiamondEdges.map((edge) => {
+                    const seg = BADGE_DIAMOND_EDGES[edge];
+                    const isActive = edge === currentBadgeEdge;
+                    const midX = (seg.x1 + seg.x2) / 2;
+                    const midY = (seg.y1 + seg.y2) / 2;
+                    const edgeLabel = BADGE_EDGE_LABELS[edge];
+                    return (
+                      // biome-ignore lint/a11y/useSemanticElements: SVG edge segments cannot use HTML button elements.
+                      <g
+                        key={edge}
+                        role="button"
+                        tabIndex={0}
+                        aria-label={`${edgeLabel} badge edge`}
+                        aria-pressed={isActive}
+                        data-badge-edge-option={edge}
+                        className="cursor-pointer focus:outline-none"
+                        onClick={() => commitNetworkPatch({ badgeEdge: edge })}
+                        onKeyDown={(event) => {
+                          if (event.key === 'Enter' || event.key === ' ') {
+                            event.preventDefault();
+                            commitNetworkPatch({ badgeEdge: edge });
+                          }
+                        }}
+                      >
+                        <title>{edgeLabel}</title>
+                        <line
+                          x1={seg.x1}
+                          y1={seg.y1}
+                          x2={seg.x2}
+                          y2={seg.y2}
+                          stroke="transparent"
+                          strokeWidth={11}
+                          strokeLinecap="round"
+                        />
+                        <line
+                          x1={seg.x1}
+                          y1={seg.y1}
+                          x2={seg.x2}
+                          y2={seg.y2}
+                          stroke={isActive ? 'var(--accent)' : 'var(--border-subtle)'}
+                          strokeWidth={isActive ? 3 : 1.75}
+                          strokeLinecap="round"
+                        />
+                        {isActive && (
+                          <circle cx={midX} cy={midY} r={3.2} fill="var(--accent)" stroke="none" />
+                        )}
+                      </g>
+                    );
+                  })}
+                </svg>
+
+                <span
+                  data-testid="zone-badge-edge-label"
+                  className="min-w-0 flex-1 text-right font-mono text-[10.5px] font-medium text-[var(--text-secondary)]"
+                >
+                  {BADGE_EDGE_LABELS[currentBadgeEdge]}
+                </span>
+              </div>
             </div>
           </div>
         )}

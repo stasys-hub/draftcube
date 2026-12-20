@@ -5,7 +5,8 @@ import {
   isTileInsideZone,
   normalizeBounds,
   type ScreenPoint,
-  type Zone
+  type Zone,
+  type ZoneNetworkBadgeEdge
 } from '@draftcube/core';
 import type React from 'react';
 import { useEffect, useRef } from 'react';
@@ -52,7 +53,7 @@ export interface ZoneLayerProps {
   onDrillIntoView?: (targetViewId: string) => void;
   /** Full horizontal width of one isometric tile in world pixels. */
   tileSize?: number;
-  /** When true (default), zone network badges (VLAN / CIDR) render on the lower-right edge. */
+  /** When true (default), zone network badges (VLAN / CIDR) render along their configured edge. */
   showNetworkBadges?: boolean;
 }
 
@@ -87,6 +88,71 @@ interface CornerHandleSpec {
 }
 
 const DEFAULT_ZONE_COLOR = '#3b82f6';
+
+interface ZoneBadgePlacement {
+  midX: number;
+  midY: number;
+  a: number;
+  b: number;
+  c: number;
+  d: number;
+  textY: number;
+}
+
+/**
+ * Computes isometric matrix placement for a zone network badge on one of the 4 diamond edges.
+ * Matches `exportDiagramToSvg` with positive determinant (+0.7396) so text stays left-to-right upright.
+ */
+const resolveZoneBadgePlacement = (
+  edge: ZoneNetworkBadgeEdge,
+  localTop: ScreenPoint,
+  localRight: ScreenPoint,
+  localBottom: ScreenPoint,
+  localLeft: ScreenPoint
+): ZoneBadgePlacement => {
+  switch (edge) {
+    case 'bottom-left':
+      return {
+        midX: (localLeft.x + localBottom.x) / 2,
+        midY: (localLeft.y + localBottom.y) / 2,
+        a: 0.86,
+        b: 0.43,
+        c: -0.86,
+        d: 0.43,
+        textY: -7
+      };
+    case 'top-left':
+      return {
+        midX: (localLeft.x + localTop.x) / 2,
+        midY: (localLeft.y + localTop.y) / 2,
+        a: 0.86,
+        b: -0.43,
+        c: 0.86,
+        d: 0.43,
+        textY: 14
+      };
+    case 'top-right':
+      return {
+        midX: (localTop.x + localRight.x) / 2,
+        midY: (localTop.y + localRight.y) / 2,
+        a: 0.86,
+        b: 0.43,
+        c: -0.86,
+        d: 0.43,
+        textY: 14
+      };
+    default:
+      return {
+        midX: (localBottom.x + localRight.x) / 2,
+        midY: (localBottom.y + localRight.y) / 2,
+        a: 0.86,
+        b: -0.43,
+        c: 0.86,
+        d: 0.43,
+        textY: -7
+      };
+  }
+};
 
 /**
  * Renders isometric zones as translucent diamond polygons with isometric-aligned labels and
@@ -513,8 +579,14 @@ export function ZoneLayer({
               (() => {
                 const networkBadge = formatZoneNetworkBadge(zone.network);
                 if (!networkBadge) return null;
-                const midX = (localBottom.x + localRight.x) / 2;
-                const midY = (localBottom.y + localRight.y) / 2;
+                const edge: ZoneNetworkBadgeEdge = zone.network?.badgeEdge ?? 'bottom-right';
+                const { midX, midY, a, b, c, d, textY } = resolveZoneBadgePlacement(
+                  edge,
+                  localTop,
+                  localRight,
+                  localBottom,
+                  localLeft
+                );
                 const tooltipParts = [networkBadge];
                 if (zone.network?.gateway?.trim()) {
                   tooltipParts.push(`Gateway: ${zone.network.gateway.trim()}`);
@@ -526,14 +598,15 @@ export function ZoneLayer({
                   <g
                     className="draftcube-zone-network-badge"
                     data-network-badge={networkBadge}
-                    transform={`matrix(0.86, -0.43, 0.86, 0.43, ${midX}, ${midY})`}
+                    transform={`matrix(${a}, ${b}, ${c}, ${d}, ${midX}, ${midY})`}
                     pointerEvents="none"
                   >
                     <title>{tooltipParts.join(' · ')}</title>
                     <text
                       x={0}
-                      y={-7}
+                      y={textY}
                       textAnchor="middle"
+                      data-badge-edge={edge}
                       fontFamily="ui-monospace, SFMono-Regular, Menlo, monospace"
                       fontSize={10.5}
                       fontWeight={600}
