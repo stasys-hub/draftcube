@@ -118,6 +118,15 @@ describe('FileSystemStorage', () => {
       })
     ).rejects.toThrow();
 
+    const standaloneSvgUrl = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(
+      '<?xml version="1.0" encoding="UTF-8" standalone="no"?>\n<svg xmlns="http://www.w3.org/2000/svg"></svg>'
+    )}`;
+    const savedStandalone = await storage.saveAsset('standalone-icon', {
+      name: 'Standalone Icon',
+      url: standaloneSvgUrl
+    });
+    expect(savedStandalone.id).toBe('standalone-icon');
+
     await expect(
       storage.saveAsset('xss-svg', {
         name: 'XSS SVG',
@@ -125,6 +134,21 @@ describe('FileSystemStorage', () => {
       })
     ).rejects.toThrow();
 
+    await expect(
+      storage.saveAsset('xss-onload', {
+        name: 'XSS Onload',
+        url: 'data:image/svg+xml;utf8,<svg onload="alert(1)"></svg>'
+      })
+    ).rejects.toThrow();
+
+    await expect(
+      storage.saveAsset('xss-foreign-object', {
+        name: 'XSS ForeignObject',
+        url: 'data:image/svg+xml;utf8,<svg><foreignObject></foreignObject></svg>'
+      })
+    ).rejects.toThrow();
+
+    expect(await storage.deleteAsset('standalone-icon')).toBe(true);
     expect(await storage.deleteAsset('custom-db')).toBe(true);
     expect(await storage.deleteAsset('custom-db')).toBe(false);
   });

@@ -45,6 +45,7 @@ describe('packInstaller service', () => {
 
   it('installs cloud-native-isometric in local mode with unmodified SVGs, attribution, CC BY-ND 4.0, and README.md', async () => {
     const rawPodSvg =
+      '<?xml version="1.0" encoding="UTF-8" standalone="no"?>\n' +
       '<!-- Upstream CC BY-ND 4.0 Asset -->\n' +
       '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" data-custom="preserve-me">' +
       '<metadata>Florian Judith &amp; Marie Dao</metadata>' +

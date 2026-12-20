@@ -3,7 +3,7 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import { safeIdSchema } from '@draftcube/core';
 import { z } from 'zod';
-import { InvalidIdError } from '../storage/fsStorage.js';
+import { InvalidIdError, UNSAFE_SVG_PATTERN } from '../storage/fsStorage.js';
 
 const GITHUB_API_HEADERS: Record<string, string> = {
   Accept: 'application/vnd.github+json',
@@ -381,7 +381,7 @@ const assertValidSvg = (packId: string, sourceUrl: string, rawSvg: string): void
   if (rawSvg.trim().length === 0 || !/<svg[\s>]/i.test(rawSvg)) {
     throw new PackFetchError(packId, `Invalid or empty SVG payload received from "${sourceUrl}".`);
   }
-  if (/<script[\s>]|javascript:|on[a-z]+\s*=/i.test(rawSvg)) {
+  if (UNSAFE_SVG_PATTERN.test(rawSvg)) {
     throw new PackFetchError(
       packId,
       `Rejected unsafe SVG payload containing active script content from "${sourceUrl}".`
