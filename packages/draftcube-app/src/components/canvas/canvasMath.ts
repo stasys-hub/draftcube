@@ -612,8 +612,7 @@ export type WheelGestureAction =
 
 const LINE_MODE_PAN_SCALE = 16;
 const PAGE_MODE_PAN_SCALE = 120;
-const MOUSE_WHEEL_NOTCH_MIN_PX = 100;
-const MOUSE_WHEEL_NOTCH_STEP_PX = 20;
+const MOUSE_WHEEL_MIN_PX = 48;
 
 const normalizeZero = (value: number): number => (value === 0 ? 0 : value);
 
@@ -643,8 +642,9 @@ const toPanAction = (input: WheelGestureInput): WheelGestureAction => {
  * `wheelBehavior` preference (`'auto'`, `'trackpad'`, or `'mouse'`).
  *
  * - `ctrlKey` (trackpad pinch on macOS/Windows/Linux) and `metaKey` (`⌘ + Scroll`) always zoom.
- * - `'auto'` detects two-finger trackpad swipes (horizontal motion, fractional deltas, small
- *   pixel steps, or active momentum tail) as pan, while discrete mouse wheel ticks zoom.
+ * - `'auto'` detects two-finger trackpad swipes (horizontal motion, shift-scroll, small `< 48px`
+ *   vertical pixel steps, or active momentum tail) as pan, while line/page wheel events and
+ *   vertical pixel wheel ticks (`>= 48px`) zoom.
  *
  * @param input - Subset of `WheelEvent` fields describing the gesture.
  * @param mode - Active `wheelBehavior` preference.
@@ -678,15 +678,14 @@ export const classifyWheelGesture = (
     return { type: 'zoom', deltaY: input.deltaY, isPinch: false };
   }
 
-  // Classic notched mouse wheel (e.g. 100 / 120 / 240 px vertical-only integer ticks).
-  const absY = Math.abs(input.deltaY);
-  const isDiscreteMouseNotch =
-    input.deltaX === 0 &&
-    Number.isInteger(input.deltaY) &&
-    absY >= MOUSE_WHEEL_NOTCH_MIN_PX &&
-    absY % MOUSE_WHEEL_NOTCH_STEP_PX === 0;
+  // Shift-scroll pans horizontally; any horizontal component indicates a two-finger swipe.
+  if (input.shiftKey || input.deltaX !== 0) {
+    return toPanAction(input);
+  }
 
-  if (isDiscreteMouseNotch) {
+  // Vertical-only pixel wheel ticks >= 48px come from discrete mouse wheels across OS/HiDPI scales
+  // (e.g. Linux/Wayland 53, 53.33, 60, 80, 100, 120, 125, 150, 240 px); finer deltas are trackpad scrolls.
+  if (Math.abs(input.deltaY) >= MOUSE_WHEEL_MIN_PX) {
     return { type: 'zoom', deltaY: input.deltaY, isPinch: false };
   }
 

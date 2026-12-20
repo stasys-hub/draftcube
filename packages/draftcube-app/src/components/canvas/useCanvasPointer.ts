@@ -223,7 +223,9 @@ export function useCanvasPointer({
       });
 
       if (action.type === 'pan') {
-        lastTrackpadPanAtRef.current = now;
+        if (!event.shiftKey) {
+          lastTrackpadPanAtRef.current = now;
+        }
         zoomOutOverscrollRef.current = 0;
         store.setViewport({
           panX: store.viewport.panX + action.dx,

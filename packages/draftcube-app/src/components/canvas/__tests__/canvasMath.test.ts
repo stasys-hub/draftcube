@@ -396,7 +396,7 @@ describe('canvasMath', () => {
       ).toEqual({ type: 'pan', dx: -40, dy: 0 });
     });
 
-    it('auto-detects trackpad two-finger swipes as pan and discrete mouse wheel ticks as zoom', () => {
+    it('auto-detects trackpad two-finger swipes as pan and mouse wheel ticks as zoom', () => {
       // Diagonal two-finger swipe -> pan
       expect(classifyWheelGesture({ ...baseEvent, deltaX: 16, deltaY: -22 }, 'auto')).toEqual({
         type: 'pan',
@@ -404,43 +404,61 @@ describe('canvasMath', () => {
         dy: 22
       });
 
-      // Gentle vertical trackpad scroll -> pan
+      // Gentle vertical trackpad scroll (< 48px) -> pan
       expect(classifyWheelGesture({ ...baseEvent, deltaY: 12 }, 'auto')).toEqual({
         type: 'pan',
         dx: 0,
         dy: -12
       });
 
-      // Fractional HiDPI delta -> pan
+      // Fractional fine HiDPI trackpad delta (< 48px) -> pan
       expect(classifyWheelGesture({ ...baseEvent, deltaY: 42.5 }, 'auto')).toEqual({
         type: 'pan',
         dx: 0,
         dy: -42.5
       });
 
-      // Fast vertical trackpad swipe (non-notch delta) -> pan
-      expect(classifyWheelGesture({ ...baseEvent, deltaY: 55 }, 'auto')).toEqual({
+      // Boundary trackpad delta just under 48px -> pan
+      expect(classifyWheelGesture({ ...baseEvent, deltaY: -47.5 }, 'auto')).toEqual({
         type: 'pan',
         dx: 0,
-        dy: -55
+        dy: 47.5
       });
 
-      // Discrete mouse wheel notch (Chrome / Windows / macOS / Playwright) -> zoom
-      expect(classifyWheelGesture({ ...baseEvent, deltaY: 120 }, 'auto')).toEqual({
-        type: 'zoom',
-        deltaY: 120,
-        isPinch: false
-      });
-      expect(classifyWheelGesture({ ...baseEvent, deltaY: -100 }, 'auto')).toEqual({
-        type: 'zoom',
-        deltaY: -100,
-        isPinch: false
+      // Horizontal shift-scroll with mouse wheel -> pan
+      expect(classifyWheelGesture({ ...baseEvent, deltaY: 120, shiftKey: true }, 'auto')).toEqual({
+        type: 'pan',
+        dx: -120,
+        dy: 0
       });
 
-      // Firefox DOM_DELTA_LINE mouse wheel -> zoom
+      // Horizontal-only swipe with large deltaX -> pan
+      expect(classifyWheelGesture({ ...baseEvent, deltaX: 80, deltaY: 0 }, 'auto')).toEqual({
+        type: 'pan',
+        dx: -80,
+        dy: 0
+      });
+
+      // Linux/Wayland/HiDPI/desktop mouse wheel ticks (>= 48px, non-integer or non-%20 included) -> zoom
+      for (const deltaY of [
+        48, -48, 53, -53, 53.33, -53.33, 60, 80, 100, -100, 120, 125, 150, 240
+      ]) {
+        expect(classifyWheelGesture({ ...baseEvent, deltaY }, 'auto')).toEqual({
+          type: 'zoom',
+          deltaY,
+          isPinch: false
+        });
+      }
+
+      // Firefox DOM_DELTA_LINE / DOM_DELTA_PAGE mouse wheel -> zoom
       expect(classifyWheelGesture({ ...baseEvent, deltaY: 3, deltaMode: 1 }, 'auto')).toEqual({
         type: 'zoom',
         deltaY: 3,
+        isPinch: false
+      });
+      expect(classifyWheelGesture({ ...baseEvent, deltaY: -1, deltaMode: 2 }, 'auto')).toEqual({
+        type: 'zoom',
+        deltaY: -1,
         isPinch: false
       });
     });
