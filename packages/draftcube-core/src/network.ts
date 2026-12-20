@@ -1,7 +1,29 @@
 import { isTileInsideZone } from './geometry.js';
-import type { ZoneNetwork } from './schema/diagram.js';
+import type { ZoneNetwork, ZoneNetworkBadgeEdge } from './schema/diagram.js';
 
 export { isTileInsideZone };
+
+/** Ordered clockwise sequence of isometric diamond edges for zone network badges. */
+export const ZONE_NETWORK_BADGE_EDGES: readonly ZoneNetworkBadgeEdge[] = [
+  'bottom-right',
+  'bottom-left',
+  'top-left',
+  'top-right'
+];
+
+/**
+ * Returns the next isometric zone edge clockwise for positioning a network badge.
+ *
+ * @param current - Current badge edge (defaults to `'bottom-right'`).
+ * @returns Next edge in clockwise order (`bottom-right` -> `bottom-left` -> `top-left` -> `top-right`).
+ */
+export const nextZoneNetworkBadgeEdge = (
+  current: ZoneNetworkBadgeEdge = 'bottom-right'
+): ZoneNetworkBadgeEdge => {
+  const idx = ZONE_NETWORK_BADGE_EDGES.indexOf(current);
+  const nextIdx = idx === -1 ? 0 : (idx + 1) % ZONE_NETWORK_BADGE_EDGES.length;
+  return ZONE_NETWORK_BADGE_EDGES[nextIdx] ?? 'bottom-right';
+};
 
 /** Parsed IPv4 CIDR block represented as unsigned 32-bit integers. */
 export interface ParsedIpv4Cidr {

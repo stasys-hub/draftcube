@@ -40,14 +40,22 @@ Adopt **Option A**: extend the v2 schema with optional, opt-in network metadata 
 
 - **`zoneSchema`:** Add optional `network` object:
   ```ts
+  export const zoneNetworkBadgeEdgeSchema = z.enum([
+    'bottom-right',
+    'bottom-left',
+    'top-left',
+    'top-right'
+  ]);
+
   export const zoneNetworkSchema = z.object({
     cidr: z.string().min(1).max(64).optional(),
     vlanId: z.number().int().min(1).max(4094).optional(),
     gateway: z.string().min(1).max(64).optional(),
-    note: z.string().max(120).optional()
+    note: z.string().max(120).optional(),
+    badgeEdge: zoneNetworkBadgeEdgeSchema.optional()
   });
   ```
-  Presence of `zone.network` marks the zone as a Network/Subnet; setting `network: null` in `upsertZone` reverts it to a standard zone.
+  Presence of `zone.network` marks the zone as a Network/Subnet; setting `network: null` in `upsertZone` reverts it to a standard zone. Optional `badgeEdge` selects which isometric diamond edge displays the badge (default `'bottom-right'`).
 - **`nodeItemSchema`:** Add optional:
   - `ip: z.string().min(1).max(64).optional()` — IPv4/IPv6 address (or host shorthand such as `.10`).
   - `subtitle: z.string().min(1).max(80).optional()` — optional secondary monospace label (e.g., role, hostname, or port).
@@ -73,7 +81,7 @@ Adopt **Option A**: extend the v2 schema with optional, opt-in network metadata 
 - **Compose Importer (`importers/compose.ts` & `importers/infraGraph.ts`):**
   - When a Compose network declares `ipam.config[].subnet` (and optional `gateway`), populate `zone.network` automatically.
 - **SVG Export (`svg.ts`):**
-  - Render the network zone badge (`VLAN <id> · <cidr>`) neatly along the **lower-right isometric edge** of the zone.
+  - Render the network zone badge (`VLAN <id> · <cidr>`) neatly along the selected isometric edge (`zone.network.badgeEdge ?? 'bottom-right'`), always oriented upright left-to-right.
   - Render node `ip` / `subtitle` as a subtle monospace sub-label below the node title and render colored overlay indicator dots on member nodes (plus a compact overlay legend when overlays are present).
   - Render connector `speed` alongside `description` in connector label pills.
 

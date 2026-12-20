@@ -1,6 +1,6 @@
 import type { CommandResult, DiagramCommand } from './contracts.js';
 import { isTileInsideZone, normalizeBounds } from './geometry.js';
-import { parseIpv4Cidr, renumberIpv4InCidr } from './network.js';
+import { parseIpv4Cidr, renumberIpv4InCidr, ZONE_NETWORK_BADGE_EDGES } from './network.js';
 import {
   type ConnectorCategory,
   type Coords,
@@ -156,6 +156,12 @@ const normalizeZoneNetwork = (
       throw new Error('Zone network note must not exceed 120 characters.');
     }
     normalized.note = requested.note;
+  }
+  if (requested.badgeEdge !== undefined) {
+    if (!ZONE_NETWORK_BADGE_EDGES.includes(requested.badgeEdge)) {
+      throw new Error(`Invalid zone network badgeEdge "${String(requested.badgeEdge)}".`);
+    }
+    normalized.badgeEdge = requested.badgeEdge;
   }
   return normalized;
 };

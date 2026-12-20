@@ -24,7 +24,8 @@ import {
   MAX_ICON_SCALE,
   MIN_ICON_SCALE,
   type NodeItem,
-  type OverlayNetwork
+  type OverlayNetwork,
+  type ZoneNetworkBadgeEdge
 } from './schema/diagram.js';
 
 interface ThemePalette {
@@ -636,6 +637,7 @@ export const exportDiagramToSvg = (
     const topVertex = corners[0];
     const rightVertex = corners[1];
     const bottomVertex = corners[2];
+    const leftVertex = corners[3];
     let labelSvg = '';
     if (zone.label && zone.label.trim().length > 0 && topVertex) {
       // Match live ZoneLayer isometric-aligned corner label rendering 1-to-1.
@@ -650,16 +652,65 @@ export const exportDiagramToSvg = (
 
     let networkBadgeSvg = '';
     const networkBadge = formatZoneNetworkBadge(zone.network);
-    if (networkBadge && rightVertex && bottomVertex) {
-      // Align badge along lower-right edge (bottom -> right) with positive determinant so text stays upright.
-      const midX = (bottomVertex.x + rightVertex.x) / 2;
-      const midY = (bottomVertex.y + rightVertex.y) / 2;
+    if (networkBadge && topVertex && rightVertex && bottomVertex && leftVertex) {
+      // Keep positive determinant (0.86*0.43 - (-0.43)*0.86 > 0) on every edge so text stays upright.
+      const edge: ZoneNetworkBadgeEdge = zone.network?.badgeEdge ?? 'bottom-right';
+      let midX: number;
+      let midY: number;
+      let a: number;
+      let b: number;
+      let c: number;
+      let d: number;
+      let textY: number;
+      switch (edge) {
+        case 'bottom-left':
+          midX = (leftVertex.x + bottomVertex.x) / 2;
+          midY = (leftVertex.y + bottomVertex.y) / 2;
+          a = 0.86;
+          b = 0.43;
+          c = -0.86;
+          d = 0.43;
+          textY = -7;
+          break;
+        case 'top-left':
+          midX = (leftVertex.x + topVertex.x) / 2;
+          midY = (leftVertex.y + topVertex.y) / 2;
+          a = 0.86;
+          b = -0.43;
+          c = 0.86;
+          d = 0.43;
+          textY = 14;
+          break;
+        case 'top-right':
+          midX = (topVertex.x + rightVertex.x) / 2;
+          midY = (topVertex.y + rightVertex.y) / 2;
+          a = 0.86;
+          b = 0.43;
+          c = -0.86;
+          d = 0.43;
+          textY = 14;
+          break;
+        default:
+          midX = (bottomVertex.x + rightVertex.x) / 2;
+          midY = (bottomVertex.y + rightVertex.y) / 2;
+          a = 0.86;
+          b = -0.43;
+          c = 0.86;
+          d = 0.43;
+          textY = -7;
+          break;
+      }
       const halfApproxLen = networkBadge.length * 3.3 + 8;
-      includePoint(acc, midX - halfApproxLen * 0.86 - 6, midY + halfApproxLen * 0.43);
-      includePoint(acc, midX + halfApproxLen * 0.86 + 6, midY - halfApproxLen * 0.43 - 6);
+      const topLocalY = textY - 10;
+      const bottomLocalY = textY + 3;
+      for (const lx of [-halfApproxLen, halfApproxLen]) {
+        for (const ly of [topLocalY, bottomLocalY]) {
+          includePoint(acc, midX + a * lx + c * ly, midY + b * lx + d * ly);
+        }
+      }
       networkBadgeSvg =
-        `<g class="zone-network-badge" data-network-badge="${escapeXml(networkBadge)}" transform="matrix(0.86, -0.43, 0.86, 0.43, ${fmt(midX)}, ${fmt(midY)})">` +
-        `<text x="0" y="-7" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" font-weight="600" letter-spacing="0.02em" fill="${escapeXml(zoneColor)}">${escapeXml(networkBadge)}</text>` +
+        `<g class="zone-network-badge" data-network-badge="${escapeXml(networkBadge)}" transform="matrix(${a}, ${b}, ${c}, ${d}, ${fmt(midX)}, ${fmt(midY)})">` +
+        `<text x="0" y="${textY}" text-anchor="middle" data-badge-edge="${edge}" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" font-weight="600" letter-spacing="0.02em" fill="${escapeXml(zoneColor)}">${escapeXml(networkBadge)}</text>` +
         '</g>';
     }
 

@@ -11,10 +11,12 @@ import {
   isTileInsideZone,
   isValidCidr,
   isValidIpAddress,
+  nextZoneNetworkBadgeEdge,
   parseIpv4,
   parseIpv4Cidr,
   renumberIpv4InCidr,
-  validateDiagram
+  validateDiagram,
+  ZONE_NETWORK_BADGE_EDGES
 } from '../index.js';
 
 describe('network utilities (ADR-0015)', () => {
@@ -99,6 +101,20 @@ describe('network utilities (ADR-0015)', () => {
     expect(formatZoneNetworkBadge({ cidr: '192.168.1.0/24' })).toBe('192.168.1.0/24');
     expect(formatZoneNetworkBadge({ note: 'DMZ' })).toBeNull();
     expect(formatZoneNetworkBadge(undefined)).toBeNull();
+  });
+
+  it('cycles zone network badge edges clockwise', () => {
+    expect(ZONE_NETWORK_BADGE_EDGES).toEqual([
+      'bottom-right',
+      'bottom-left',
+      'top-left',
+      'top-right'
+    ]);
+    expect(nextZoneNetworkBadgeEdge()).toBe('bottom-left');
+    expect(nextZoneNetworkBadgeEdge('bottom-right')).toBe('bottom-left');
+    expect(nextZoneNetworkBadgeEdge('bottom-left')).toBe('top-left');
+    expect(nextZoneNetworkBadgeEdge('top-left')).toBe('top-right');
+    expect(nextZoneNetworkBadgeEdge('top-right')).toBe('bottom-right');
   });
 });
 
@@ -483,5 +499,67 @@ services:
     expect(svg).toContain('data-category="storage"');
     expect(svg).toContain('data-speed="10G"');
     expect(svg).toContain('NFS · 10G');
+  });
+
+  it('renders zone network badges upright along all four badgeEdge positions', () => {
+    const cases = [
+      {
+        id: 'z-default',
+        badgeEdge: undefined,
+        expectedEdge: 'bottom-right',
+        matrixPrefix: 'matrix(0.86, -0.43, 0.86, 0.43',
+        textY: '-7'
+      },
+      {
+        id: 'z-br',
+        badgeEdge: 'bottom-right' as const,
+        expectedEdge: 'bottom-right',
+        matrixPrefix: 'matrix(0.86, -0.43, 0.86, 0.43',
+        textY: '-7'
+      },
+      {
+        id: 'z-bl',
+        badgeEdge: 'bottom-left' as const,
+        expectedEdge: 'bottom-left',
+        matrixPrefix: 'matrix(0.86, 0.43, -0.86, 0.43',
+        textY: '-7'
+      },
+      {
+        id: 'z-tl',
+        badgeEdge: 'top-left' as const,
+        expectedEdge: 'top-left',
+        matrixPrefix: 'matrix(0.86, -0.43, 0.86, 0.43',
+        textY: '14'
+      },
+      {
+        id: 'z-tr',
+        badgeEdge: 'top-right' as const,
+        expectedEdge: 'top-right',
+        matrixPrefix: 'matrix(0.86, 0.43, -0.86, 0.43',
+        textY: '14'
+      }
+    ];
+
+    for (const c of cases) {
+      const { document } = applyCommand(createEmptyDiagram(`Badge ${c.id}`), {
+        type: 'upsertZone',
+        id: c.id,
+        from: { x: 0, y: 0 },
+        to: { x: 4, y: 4 },
+        label: 'Test',
+        network: {
+          vlanId: 10,
+          cidr: '10.10.10.0/24',
+          ...(c.badgeEdge ? { badgeEdge: c.badgeEdge } : {})
+        }
+      });
+
+      const svg = exportDiagramToSvg(document);
+      expect(svg).toContain(`data-badge-edge="${c.expectedEdge}"`);
+      expect(svg).toContain(c.matrixPrefix);
+      expect(svg).toContain(
+        `<text x="0" y="${c.textY}" text-anchor="middle" data-badge-edge="${c.expectedEdge}"`
+      );
+    }
   });
 });

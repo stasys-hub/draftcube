@@ -54,11 +54,19 @@ export const nodeItemSchema = z.object({
   overlays: z.array(z.string().min(1)).optional()
 });
 
+export const zoneNetworkBadgeEdgeSchema = z.enum([
+  'bottom-right',
+  'bottom-left',
+  'top-left',
+  'top-right'
+]);
+
 export const zoneNetworkSchema = z.object({
   cidr: z.string().min(1).max(64).optional(),
   vlanId: z.number().int().min(1).max(4094).optional(),
   gateway: z.string().min(1).max(64).optional(),
-  note: z.string().max(120).optional()
+  note: z.string().max(120).optional(),
+  badgeEdge: zoneNetworkBadgeEdgeSchema.optional()
 });
 
 export const viewNodeSchema = z.object({
@@ -164,6 +172,7 @@ export type CustomIcon = z.infer<typeof customIconSchema>;
 export type OverlayNetwork = z.infer<typeof overlayNetworkSchema>;
 export type NodeItem = z.infer<typeof nodeItemSchema>;
 export type ViewNode = z.infer<typeof viewNodeSchema>;
+export type ZoneNetworkBadgeEdge = z.infer<typeof zoneNetworkBadgeEdgeSchema>;
 export type ZoneNetwork = z.infer<typeof zoneNetworkSchema>;
 export type Zone = z.infer<typeof zoneSchema>;
 export type ConnectorAnchorRef = z.infer<typeof connectorAnchorRefSchema>;

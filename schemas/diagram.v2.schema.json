@@ -296,6 +296,10 @@
                     "note": {
                       "type": "string",
                       "maxLength": 120
+                    },
+                    "badgeEdge": {
+                      "type": "string",
+                      "enum": ["bottom-right", "bottom-left", "top-left", "top-right"]
                     }
                   },
                   "additionalProperties": false
