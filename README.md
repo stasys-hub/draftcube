@@ -8,7 +8,7 @@
 
 Draftcube is a self-hostable 2.5D isometric architecture diagram editor with a headless TypeScript core and a native MCP server. It runs either in the browser with local storage or on your own server via Node.js or Docker.
 
-You can draw diagrams manually, import Docker Compose, Podman Quadlets, or Kubernetes/Helm YAML directly into isometric layouts, or let an AI coding agent edit open canvases over WebSocket. Diagrams support nested drill-down views, A* connector routing, animated flows, optional icon packs, and SVG, 2x PNG, or v2 JSON export.
+You can draw diagrams manually, import Docker Compose, Podman Quadlets, or Kubernetes/Helm YAML directly into isometric layouts, or let an AI coding agent edit open canvases over WebSocket. Diagrams support nested drill-down views, A* connector routing, animated flows, optional icon packs, and SVG, 2x PNG, or v2 JSON export. Zones can also act as network subnets with VLAN/CIDR badges, node IP validation, filterable link layers, and mesh overlay dots for homelab and infrastructure layouts.
 
 ![Draftcube editor screenshot](docs/assets/studio-screenshot.png)
 
@@ -121,7 +121,7 @@ npm run icons:install -- cloud-native-isometric simple-icons-infra
 | [LLM-GENERATION-GUIDE.md](./LLM-GENERATION-GUIDE.md) | Standalone v2 JSON authoring guide and `core:*` icon list |
 | [docs/SELF_HOSTING.md](./docs/SELF_HOSTING.md) | Docker Compose, auth, reverse proxies, icon packs, and backups |
 | [AGENTS.md](./AGENTS.md) | Engineering standards, testing rules, and ADR process |
-| [docs/adr/README.md](./docs/adr/README.md) | Architecture Decision Log (`ADR-0001` through `ADR-0014`) |
+| [docs/adr/README.md](./docs/adr/README.md) | Architecture Decision Log (`ADR-0001` through `ADR-0015`) |
 | [docs/IMPLEMENTATION_PLAN.md](./docs/IMPLEMENTATION_PLAN.md) | Rewrite roadmap |
 | [docs/IDEAS.md](./docs/IDEAS.md) | Feature backlog |
 
@@ -129,4 +129,4 @@ npm run icons:install -- cloud-native-isometric simple-icons-infra
 
 Released under the [MIT License](./LICENSE).
 
-Draftcube grew out of the open-source lineage of [Isoflow](https://github.com/markmanx/isoflow) and FossFLOW. Original MIT copyright notices remain in [LICENSE](./LICENSE).
+Draftcube grew out of the open-source lineage of [Isoflow](https://github.com/markmanx/isoflow) and FossFLOW. Original MIT copyright notices remain in [LICENSE](./LICENSE). Network zones, VLAN/CIDR metadata, link layers, and overlay dots were inspired by [homelab-diagram](https://github.com/Goblinmine/homelab-diagram).
