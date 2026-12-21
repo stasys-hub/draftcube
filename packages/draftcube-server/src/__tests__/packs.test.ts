@@ -653,4 +653,56 @@ describe('FileSystemPackManager & /api/packs', () => {
       PackFetchError
     );
   });
+
+  it('allows XML standalone="no" in cloud-native-isometric SVGs while still rejecting event handlers and forbidden tags', async () => {
+    const standaloneSvg =
+      '<?xml version="1.0" encoding="UTF-8" standalone="no"?>\n' +
+      '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64"/></svg>';
+
+    const makeMockFetch = (svgBody: string): typeof fetch => {
+      return async (input) => {
+        const url =
+          typeof input === 'string' ? input : input instanceof URL ? input.toString() : input.url;
+        if (
+          url ===
+          'https://api.github.com/repos/fjudith/cloud-native-isometric-icons/git/trees/master?recursive=1'
+        ) {
+          return new Response(
+            JSON.stringify({
+              tree: [{ path: 'svg/sample/pod.svg', type: 'blob' }]
+            }),
+            { status: 200, headers: { 'Content-Type': 'application/json' } }
+          );
+        }
+        if (url.endsWith('/svg/sample/pod.svg')) {
+          return new Response(svgBody, { status: 200 });
+        }
+        return new Response('Not Found', { status: 404 });
+      };
+    };
+
+    const validDir = await createTempDir();
+    const validManager = new FileSystemPackManager({
+      dataDir: validDir,
+      fetchFn: makeMockFetch(standaloneSvg)
+    });
+    const installed = await validManager.installCuratedPack('cloud-native-isometric');
+    expect(installed.icons).toHaveLength(1);
+    expect(decodeSvgDataUrl(installed.icons[0]?.url ?? '')).toBe(standaloneSvg);
+
+    for (const unsafeSvg of [
+      '<svg xmlns="http://www.w3.org/2000/svg" onload="alert(1)"></svg>',
+      '<svg xmlns="http://www.w3.org/2000/svg"><foreignObject></foreignObject></svg>',
+      '<svg xmlns="http://www.w3.org/2000/svg"><iframe src="about:blank"></iframe></svg>'
+    ]) {
+      const unsafeDir = await createTempDir();
+      const unsafeManager = new FileSystemPackManager({
+        dataDir: unsafeDir,
+        fetchFn: makeMockFetch(unsafeSvg)
+      });
+      await expect(
+        unsafeManager.installCuratedPack('cloud-native-isometric')
+      ).rejects.toBeInstanceOf(PackFetchError);
+    }
+  });
 });

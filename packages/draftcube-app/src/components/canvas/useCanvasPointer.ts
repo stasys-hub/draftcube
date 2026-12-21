@@ -19,6 +19,7 @@ import {
   classifyWheelGesture,
   createElementId,
   getMarqueeIntersectingNodes,
+  isMacPlatform,
   type MarqueeRect,
   MIN_ZOOM,
   screenToTile,
@@ -219,11 +220,14 @@ export function useCanvasPointer({
       const now = Date.now();
       const isTrackpadPanActive = now - lastTrackpadPanAtRef.current < TRACKPAD_PAN_SESSION_MS;
       const action = classifyWheelGesture(event, store.settings.wheelBehavior, {
-        isTrackpadPanActive
+        isTrackpadPanActive,
+        isMac: isMacPlatform()
       });
 
       if (action.type === 'pan') {
-        lastTrackpadPanAtRef.current = now;
+        if (!event.shiftKey) {
+          lastTrackpadPanAtRef.current = now;
+        }
         zoomOutOverscrollRef.current = 0;
         store.setViewport({
           panX: store.viewport.panX + action.dx,

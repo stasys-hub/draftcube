@@ -15,6 +15,10 @@ import { z } from 'zod';
 const SAFE_IMAGE_DATA_URL_PREFIX = /^data:image\/(png|jpeg|jpg|webp|gif|svg\+xml)(;[^,]*)?,/i;
 const SAFE_HTTP_URL_PREFIX = /^https?:\/\//i;
 
+/** Matches active scripting or forbidden HTML constructs inside SVG payloads. */
+export const UNSAFE_SVG_PATTERN =
+  /<script[\s>]|<foreignObject[\s>]|<iframe[\s>]|javascript:|\son[a-z]+\s*=/i;
+
 const hasUnsafeSvgPayload = (url: string): boolean => {
   const lower = url.toLowerCase();
   if (!lower.startsWith('data:image/svg+xml')) {
@@ -34,7 +38,7 @@ const hasUnsafeSvgPayload = (url: string): boolean => {
   } catch {
     return true;
   }
-  return /<script[\s>]|javascript:|on[a-z]+\s*=/i.test(decoded);
+  return UNSAFE_SVG_PATTERN.test(decoded);
 };
 
 const isSafeAssetUrl = (url: string): boolean => {

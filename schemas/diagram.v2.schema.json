@@ -74,6 +74,35 @@
         "additionalProperties": false
       }
     },
+    "overlays": {
+      "default": [],
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[a-zA-Z0-9][a-zA-Z0-9_-]{0,127}$"
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          },
+          "color": {
+            "type": "string",
+            "minLength": 1
+          },
+          "cidr": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          }
+        },
+        "required": ["id", "name"],
+        "additionalProperties": false
+      }
+    },
     "items": {
       "default": [],
       "type": "array",
@@ -100,6 +129,23 @@
             "type": "array",
             "items": {
               "type": "string"
+            }
+          },
+          "ip": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          },
+          "subtitle": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80
+          },
+          "overlays": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1
             }
           }
         },
@@ -228,6 +274,35 @@
                 "linkedViewId": {
                   "type": "string",
                   "minLength": 1
+                },
+                "network": {
+                  "type": "object",
+                  "properties": {
+                    "cidr": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 64
+                    },
+                    "vlanId": {
+                      "type": "integer",
+                      "minimum": 1,
+                      "maximum": 4094
+                    },
+                    "gateway": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 64
+                    },
+                    "note": {
+                      "type": "string",
+                      "maxLength": 120
+                    },
+                    "badgeEdge": {
+                      "type": "string",
+                      "enum": ["bottom-right", "bottom-left", "top-left", "top-right"]
+                    }
+                  },
+                  "additionalProperties": false
                 }
               },
               "required": ["id", "from", "to"],
@@ -320,6 +395,15 @@
                 },
                 "animated": {
                   "type": "boolean"
+                },
+                "category": {
+                  "type": "string",
+                  "enum": ["network", "tunnel", "wireless", "power", "storage", "mgmt"]
+                },
+                "speed": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 32
                 }
               },
               "required": ["id", "anchors", "width", "style", "direction"],
@@ -379,6 +463,6 @@
       }
     }
   },
-  "required": ["schemaVersion", "title", "colors", "customIcons", "items", "views"],
+  "required": ["schemaVersion", "title", "colors", "customIcons", "overlays", "items", "views"],
   "additionalProperties": false
 }

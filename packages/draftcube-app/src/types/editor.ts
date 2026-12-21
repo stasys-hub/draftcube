@@ -1,5 +1,6 @@
 import type {
   Connector,
+  ConnectorCategory,
   Coords,
   CustomIcon,
   DiagramCommand,
@@ -7,6 +8,7 @@ import type {
   DiagramMeta,
   LayoutStrategy,
   NodeItem,
+  OverlayNetwork,
   TextBox,
   ValidationIssue,
   ViewNode,
@@ -27,6 +29,9 @@ export type EmptyDragBehavior = 'marquee' | 'pan';
 
 /** Controls whether wheel/trackpad scroll events auto-detect, pan, or zoom the canvas. */
 export type WheelBehavior = 'auto' | 'trackpad' | 'mouse';
+
+/** Controls connector label pill density on the canvas (UI view state, not persisted in document). */
+export type ConnectorLabelMode = 'compact' | 'full' | 'hover';
 
 export type SyncMode = 'local' | 'server-connected' | 'server-syncing' | 'server-offline';
 
@@ -140,6 +145,7 @@ export interface EditorStoreState {
   viewTransition: ViewTransitionState | null;
   selection: SelectionState;
   hoveredNodeId: string | null;
+  hoveredConnectorId: string | null;
   viewport: ViewportState;
   clipboard: ClipboardPayload | null;
 
@@ -150,6 +156,14 @@ export interface EditorStoreState {
   commandPaletteOpen: boolean;
   settings: EditorSettings;
   presentation: PresentationState;
+  /** Whether zone network badges and node IP/sub-labels are displayed (UI view state, not persisted in document). */
+  showNetworkBadges: boolean;
+  /** Connector link categories currently hidden on the canvas (UI view state, not persisted in document). */
+  hiddenConnectorCategories: ConnectorCategory[];
+  /** Whether overlay dots and the overlay legend are displayed (UI view state, not persisted in document). */
+  showOverlays: boolean;
+  /** Connector label pill display density (UI view state, not persisted in document). */
+  connectorLabelMode: ConnectorLabelMode;
 
   // Storage / sync state
   syncMode: SyncMode;
@@ -193,6 +207,12 @@ export interface EditorStoreState {
   importJsonText: (rawJson: string) => void;
   addCustomIcon: (icon: CustomIcon) => void;
   removeCustomIcon: (iconId: string) => void;
+  /** Creates or updates a document-level overlay network (undoable). */
+  upsertOverlay: (overlay: OverlayNetwork) => void;
+  /** Removes a document-level overlay network and cleans stale node references (undoable). */
+  removeOverlay: (id: string) => void;
+  /** Atomically updates a zone's CIDR and rewrites matching member node IPv4 addresses (undoable). */
+  renumberZoneSubnet: (zoneId: string, newCidr: string, updateGateway?: boolean) => void;
 
   // Selection, clipboard & keyboard editing actions
   setSelection: (next: Partial<SelectionState>) => void;
@@ -244,6 +264,7 @@ export interface EditorStoreState {
   setActiveIconId: (iconId: string) => void;
   setDraggingIconId: (iconId: string | null) => void;
   setHoveredNodeId: (nodeId: string | null) => void;
+  setHoveredConnectorId: (connectorId: string | null) => void;
   setViewport: (next: Partial<ViewportState>) => void;
   zoomAtScreenPoint: (
     nextZoom: number,
@@ -261,6 +282,11 @@ export interface EditorStoreState {
   setCommandPaletteOpen: (open: boolean) => void;
   updateSettings: (patch: Partial<EditorSettings>) => void;
   toggleSidebar: () => void;
+  setShowNetworkBadges: (show: boolean) => void;
+  toggleConnectorCategoryVisibility: (category: ConnectorCategory) => void;
+  resetConnectorLayerFilters: () => void;
+  setShowOverlays: (show: boolean) => void;
+  setConnectorLabelMode: (mode: ConnectorLabelMode) => void;
 
   // Presentation mode actions (ADR-0008)
   /** Enters distraction-free presentation mode, snapshotting current view and viewport to restore on exit. */

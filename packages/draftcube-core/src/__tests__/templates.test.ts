@@ -7,12 +7,13 @@ import { applyTemplateToView, createDiagramFromTemplate, STARTER_TEMPLATES } fro
 import { validateDiagram } from '../validation.js';
 
 describe('starter templates', () => {
-  it('exposes the four built-in starter architecture templates', () => {
+  it('exposes the five built-in starter architecture templates', () => {
     expect(STARTER_TEMPLATES.map((template) => template.id)).toEqual([
       'microservices',
       'kubernetes-cluster',
       'event-driven-pipeline',
-      'ai-rag-stack'
+      'ai-rag-stack',
+      'homelab-network'
     ]);
 
     for (const meta of STARTER_TEMPLATES) {
@@ -67,6 +68,101 @@ describe('starter templates', () => {
     expect(() => createDiagramFromTemplate('unknown-template')).toThrow(
       /Unknown starter template "unknown-template"/
     );
+  });
+
+  it('preserves homelab-network zones, overlays, node IPs/subtitles, and connector categories/speeds', () => {
+    const doc = createDiagramFromTemplate('homelab-network');
+    expect(validateDiagram(doc)).toEqual([]);
+    expect(doc.overlays.map((o) => o.id)).toEqual(['tailscale', 'wireguard']);
+
+    const view = doc.views[0];
+    expect(view?.zones).toHaveLength(3);
+    const badgeEdges = new Set(view?.zones.map((z) => z.network?.badgeEdge));
+    expect(badgeEdges).toEqual(new Set(['top-left', 'bottom-right', 'bottom-left']));
+    expect(
+      view?.zones.every((z) => z.network?.vlanId && z.network?.cidr && z.network?.gateway)
+    ).toBe(true);
+
+    // Every zone keeps nodes >= 3 tiles apart (Chebyshev distance).
+    for (const zone of view?.zones ?? []) {
+      const members = (view?.items ?? []).filter((n) => isTileInsideZone(n.tile, zone));
+      for (let i = 0; i < members.length; i += 1) {
+        for (let j = i + 1; j < members.length; j += 1) {
+          const a = members[i];
+          const b = members[j];
+          if (!a || !b) continue;
+          const dist = Math.max(Math.abs(a.tile.x - b.tile.x), Math.abs(a.tile.y - b.tile.y));
+          expect(dist).toBeGreaterThanOrEqual(3);
+        }
+      }
+    }
+
+    // All zones maintain >= 3 empty corridor tiles between each other.
+    const zones = view?.zones ?? [];
+    for (let i = 0; i < zones.length; i += 1) {
+      for (let j = i + 1; j < zones.length; j += 1) {
+        const a = zones[i];
+        const b = zones[j];
+        if (!a || !b) continue;
+        const gapX = Math.max(a.from.x - b.to.x - 1, b.from.x - a.to.x - 1);
+        const gapY = Math.max(a.from.y - b.to.y - 1, b.from.y - a.to.y - 1);
+        expect(Math.max(gapX, gapY)).toBeGreaterThanOrEqual(3);
+      }
+    }
+
+    expect(doc.items.every((item) => Boolean(item.ip))).toBe(true);
+    // Redundant subtitles duplicating node name are omitted.
+    expect(doc.items.find((i) => i.id === 'router')?.subtitle).toBeUndefined();
+    expect(doc.items.find((i) => i.id === 'home-assistant')?.subtitle).toBeUndefined();
+    expect(doc.items.find((i) => i.id === 'ups')?.subtitle).toBe('1500VA');
+    expect(doc.items.find((i) => i.id === 'ipmi-mgmt')?.subtitle).toBe('IPMI / PiKVM');
+    expect(doc.items.find((i) => i.id === 'postgres-lab')?.subtitle).toBe('PostgreSQL 16');
+    expect(doc.items.some((item) => item.overlays?.includes('tailscale'))).toBe(true);
+    expect(doc.items.some((item) => item.overlays?.includes('wireguard'))).toBe(true);
+
+    const categories = new Set(view?.connectors.map((c) => c.category));
+    expect(categories).toEqual(
+      new Set(['network', 'storage', 'tunnel', 'mgmt', 'power', 'wireless'])
+    );
+    expect(view?.connectors.every((c) => Boolean(c.speed))).toBe(true);
+
+    // applyTemplateToView merges overlays cleanly without duplicating existing overlay IDs.
+    const { document: target } = applyCommands(createEmptyDiagram('Combined'), [
+      {
+        type: 'upsertOverlay',
+        overlay: {
+          id: 'tailscale',
+          name: 'Custom Tailscale',
+          color: '#7c3aed',
+          cidr: '100.64.0.0/10'
+        }
+      },
+      {
+        type: 'upsertOverlay',
+        overlay: { id: 'netbird', name: 'NetBird', color: '#f97316' }
+      },
+      {
+        type: 'upsertView',
+        id: 'lab-view',
+        name: 'Homelab'
+      }
+    ]);
+
+    const applied = applyTemplateToView(target, 'lab-view', 'homelab-network');
+    expect(validateDiagram(applied)).toEqual([]);
+    expect(applied.overlays.map((o) => o.id)).toEqual(['tailscale', 'netbird', 'wireguard']);
+    expect(applied.overlays.find((o) => o.id === 'tailscale')?.name).toBe('Custom Tailscale');
+
+    const labView = applied.views.find((v) => v.id === 'lab-view');
+    expect(labView?.zones.map((z) => z.network?.badgeEdge)).toEqual([
+      'top-left',
+      'bottom-right',
+      'bottom-left'
+    ]);
+    expect(labView?.connectors.every((c) => Boolean(c.category && c.speed))).toBe(true);
+    expect(
+      applied.items.some((item) => item.ip === '10.10.20.40' && item.subtitle === 'PostgreSQL 16')
+    ).toBe(true);
   });
 });
 

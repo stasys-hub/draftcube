@@ -10,7 +10,7 @@ Draftcube is a self-hostable 2.5D isometric architecture diagram editor with a h
 
 You can draw diagrams manually, import Docker Compose, Podman Quadlets, or Kubernetes/Helm YAML directly into isometric layouts, or let an AI coding agent edit open canvases over WebSocket. Diagrams support nested drill-down views, A* connector routing, animated flows, optional icon packs, and SVG, 2x PNG, or v2 JSON export.
 
-![Draftcube editor screenshot](docs/assets/studio-screenshot.jpg)
+![Draftcube editor screenshot](docs/assets/studio-screenshot.png)
 
 ## Monorepo packages
 
@@ -19,7 +19,7 @@ You can draw diagrams manually, import Docker Compose, Podman Quadlets, or Kuber
 | [`packages/draftcube-core`](./packages/draftcube-core) | `@draftcube/core` | v2 Zod schema, immutable commands, A* pathfinder, layout engine, infrastructure importers, built-in icons, and SVG exporter |
 | [`packages/draftcube-app`](./packages/draftcube-app) | `draftcube-app` | React + Tailwind v4 web editor with multi-view drill-down, presentation mode, icon packs, and export dialogs |
 | [`packages/draftcube-server`](./packages/draftcube-server) | `@draftcube/server` | Hono server hosting the SPA, validated REST API, WebSocket sync, and Streamable HTTP `/mcp` endpoint |
-| [`packages/draftcube-mcp`](./packages/draftcube-mcp) | `@draftcube/mcp` | Native MCP server (19 tools, 4 resources, 2 prompts) over `stdio` and Streamable HTTP |
+| [`packages/draftcube-mcp`](./packages/draftcube-mcp) | `@draftcube/mcp` | Native MCP server (20 tools, 4 resources, 2 prompts) over `stdio` and Streamable HTTP |
 
 ## Quick start
 
@@ -114,7 +114,7 @@ npm run icons:install -- cloud-native-isometric simple-icons-infra
 
 | Document | Contents |
 | --- | --- |
-| [docs/AI_AND_MCP.md](./docs/AI_AND_MCP.md) | 19 MCP tools, 4 resources, 2 prompts, client setup, and WebSocket sync |
+| [docs/AI_AND_MCP.md](./docs/AI_AND_MCP.md) | 20 MCP tools, 4 resources, 2 prompts, client setup, and WebSocket sync |
 | [skills/draftcube-architect/SKILL.md](./skills/draftcube-architect/SKILL.md) | Agent skill for Claude Code, Cursor, Antigravity, and Codex |
 | [llms.txt](./llms.txt) | Compact repository index for LLMs |
 | [schemas/diagram.v2.schema.json](./schemas/diagram.v2.schema.json) | Exported v2 JSON Schema from `@draftcube/core` |

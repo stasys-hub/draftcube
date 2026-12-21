@@ -1,5 +1,6 @@
 import {
   type Connector,
+  type ConnectorCategory,
   type Coords,
   DEFAULT_TILE_SIZE,
   isoToScreen,
@@ -8,8 +9,9 @@ import {
 } from '@draftcube/core';
 import type React from 'react';
 import { Fragment, useEffect, useMemo, useRef } from 'react';
+import { formatConnectorLabel } from '@/lib/networkLayers';
 import { useEditorStore } from '@/store/editorStore';
-import type { EditorTool } from '@/types/editor';
+import type { ConnectorLabelMode, EditorTool } from '@/types/editor';
 import {
   buildConnectNodesCommand,
   type CanvasRect,
@@ -61,6 +63,12 @@ export interface ConnectorLayerProps {
   renderLabels?: boolean;
   /** Full horizontal width of one isometric tile in world pixels. */
   tileSize?: number;
+  /** Optional list of connector link categories hidden from rendering. */
+  hiddenConnectorCategories?: readonly ConnectorCategory[];
+  /** Label pill density mode when `renderLabels` is `true` (default `'compact'`). */
+  labelMode?: ConnectorLabelMode;
+  /** Currently hovered connector ID when `renderLabels` is `true` and `labelMode === 'hover'`. */
+  hoveredConnectorId?: string | null;
 }
 
 interface WaypointDragSessionOptions {
@@ -106,7 +114,10 @@ export function ConnectorLayer({
   registerDragCancel,
   routedEntries: providedRoutedEntries,
   renderLabels = true,
-  tileSize = DEFAULT_TILE_SIZE
+  tileSize = DEFAULT_TILE_SIZE,
+  hiddenConnectorCategories = [],
+  labelMode = 'compact',
+  hoveredConnectorId = null
 }: ConnectorLayerProps) {
   const cleanupRef = useRef<(() => void) | null>(null);
 
@@ -126,10 +137,15 @@ export function ConnectorLayer({
   );
 
   // Use precomputed routing from IsometricCanvas when supplied; otherwise compute locally.
-  const routedEntries = useMemo<readonly RoutedConnectorEntry[]>(
-    () => providedRoutedEntries ?? routeViewConnectors(connectors, viewNodes, tileSize),
-    [connectors, providedRoutedEntries, tileSize, viewNodes]
-  );
+  const routedEntries = useMemo<readonly RoutedConnectorEntry[]>(() => {
+    const baseEntries =
+      providedRoutedEntries ?? routeViewConnectors(connectors, viewNodes, tileSize);
+    if (hiddenConnectorCategories.length === 0) return baseEntries;
+    const hiddenSet = new Set(hiddenConnectorCategories);
+    return baseEntries.filter(
+      (entry) => !entry.connector.category || !hiddenSet.has(entry.connector.category)
+    );
+  }, [connectors, hiddenConnectorCategories, providedRoutedEntries, tileSize, viewNodes]);
 
   // Collect all distinct stroke colors needed for SVG `<marker>` arrowhead definitions.
   const markerColors = useMemo(() => {
@@ -471,8 +487,14 @@ export function ConnectorLayer({
         const hasStartArrow =
           connector.direction === 'BACKWARD' || connector.direction === 'BIDIRECTIONAL';
 
-        const descText = connector.description?.trim() ?? '';
-        const descWidth = descText.length > 0 ? Math.max(44, descText.length * 6.8 + 16) : 0;
+        const descText = formatConnectorLabel(connector, labelMode);
+        const fullLabelText = formatConnectorLabel(connector, 'full');
+        const showInlineLabel =
+          renderLabels &&
+          descText.length > 0 &&
+          Boolean(labelPoint) &&
+          (labelMode !== 'hover' || isSelected || hoveredConnectorId === connector.id);
+        const descWidth = descText.length > 0 ? Math.max(30, descText.length * 5.9 + 11) : 0;
         const showHandles = isSelected && canInteract && editableRoute !== null;
         const isAnimated = connector.animated === true;
         const flowClass =
@@ -485,10 +507,19 @@ export function ConnectorLayer({
           <g
             key={connector.id}
             data-connector-id={connector.id}
+            data-category={connector.category}
+            data-speed={connector.speed}
             data-animated={isAnimated ? 'true' : undefined}
             style={{
               cursor: canInteract ? (isSelected ? 'grab' : 'pointer') : undefined,
               pointerEvents: canInteract ? 'auto' : 'none'
+            }}
+            onPointerEnter={() => useEditorStore.getState().setHoveredConnectorId(connector.id)}
+            onPointerLeave={() => {
+              const store = useEditorStore.getState();
+              if (store.hoveredConnectorId === connector.id) {
+                store.setHoveredConnectorId(null);
+              }
             }}
             onPointerDown={(event) => handleConnectorPointerDown(event, entry)}
             onContextMenu={(event) => {
@@ -548,27 +579,28 @@ export function ConnectorLayer({
               pointerEvents="none"
             />
 
-            {renderLabels && descText.length > 0 && labelPoint && (
+            {showInlineLabel && labelPoint && (
               <g
                 pointerEvents="none"
                 data-connector-label={connector.id}
                 data-label-position={String(connector.labelPosition ?? 0.5)}
               >
+                {fullLabelText.length > 0 && <title>{fullLabelText}</title>}
                 <rect
                   x={labelPoint.x - descWidth / 2}
-                  y={labelPoint.y - 10}
+                  y={labelPoint.y - 8}
                   width={descWidth}
-                  height={20}
-                  rx={10}
+                  height={16}
+                  rx={8}
                   fill="var(--surface-elevated)"
                   stroke={strokeColor}
-                  strokeWidth={1.1}
+                  strokeWidth={1}
                 />
                 <text
                   x={labelPoint.x}
-                  y={labelPoint.y + 3.5}
+                  y={labelPoint.y + 3.2}
                   textAnchor="middle"
-                  fontSize={10.5}
+                  fontSize={10}
                   fontWeight={600}
                   fill="var(--text-primary)"
                   style={{ userSelect: 'none' }}

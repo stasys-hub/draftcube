@@ -7,14 +7,16 @@ import {
   getCoreIcon,
   isoToScreen,
   type NodeItem,
+  type OverlayNetwork,
   type ViewNode
 } from '@draftcube/core';
 import type React from 'react';
 import { useEffect, useMemo, useRef } from 'react';
+import { formatNodeSubLabel } from '@/lib/networkLayers';
 import { useEditorStore } from '@/store/editorStore';
 import type { EditorTool } from '@/types/editor';
 import type { ConnectorDraft } from './ConnectorLayer';
-import { type CanvasRect, formatSvgPoints, screenToTile } from './canvasMath';
+import { type CanvasRect, formatSvgPoints, resolveDiagramColor, screenToTile } from './canvasMath';
 import { computeNodeVisualMetrics, NodeIconVisual } from './NodeIconVisual';
 
 export interface NodeLayerProps {
@@ -66,6 +68,14 @@ export interface NodeLayerProps {
   projectFlatIcons?: boolean;
   /** When true (default), node descriptions render beneath node title pills. */
   showNodeDescriptions?: boolean;
+  /** Document-level overlay networks used to resolve node overlay dots. */
+  overlays?: readonly OverlayNetwork[];
+  /** Document color palette lookup map for resolving overlay dot colors. */
+  colorMap?: ReadonlyMap<string, string>;
+  /** When true (default), node IP addresses and sub-labels render beneath node titles. */
+  showNetworkBadges?: boolean;
+  /** When true (default), overlay membership dots render on node label pills. */
+  showOverlays?: boolean;
 }
 
 interface ActiveNodeDrag {
@@ -107,7 +117,11 @@ export function NodeLayer({
   onDrillIntoView,
   tileSize = DEFAULT_TILE_SIZE,
   projectFlatIcons = true,
-  showNodeDescriptions = true
+  showNodeDescriptions = true,
+  overlays = [],
+  colorMap,
+  showNetworkBadges = true,
+  showOverlays = true
 }: NodeLayerProps) {
   const dragRef = useRef<ActiveNodeDrag | null>(null);
   const cleanupRef = useRef<(() => void) | null>(null);
@@ -127,6 +141,11 @@ export function NodeLayer({
   const customIconMap = useMemo(
     () => new Map<string, CustomIcon>(customIcons.map((icon) => [icon.id, icon])),
     [customIcons]
+  );
+
+  const overlayMap = useMemo(
+    () => new Map<string, OverlayNetwork>(overlays.map((overlay) => [overlay.id, overlay])),
+    [overlays]
   );
 
   const selectedSet = useMemo(() => new Set(selectedNodeIds), [selectedNodeIds]);
@@ -385,16 +404,23 @@ export function NodeLayer({
           (isHovered || (isSelected && selectedNodeIds.length === 1));
 
         const pillWidth = Math.max(46, label.length * 6.9 + 16);
+        const subLabelText = showNetworkBadges ? formatNodeSubLabel(item) : '';
+        const subLabelHeight = subLabelText.length > 0 ? 14 : 0;
+        const subLabelWidth =
+          subLabelText.length > 0 ? Math.max(40, Math.min(200, subLabelText.length * 5.8 + 12)) : 0;
         const descLines = showNodeDescriptions ? formatNodeDescriptionLines(item?.description) : [];
         const descLineHeight = 11.5;
         const descHeight = descLines.length > 0 ? descLines.length * descLineHeight + 6 : 0;
+        const stackBelowPillHeight =
+          subLabelHeight + (subLabelHeight > 0 && descHeight > 0 ? 3 : 0) + descHeight;
         const labelLayout = computeNodeLabelLayout({
           centerY: 0,
           activeHalfH: metrics.labelAnchorHalfH,
           labelHeight: viewNode.labelHeight,
-          descHeight
+          descHeight: stackBelowPillHeight
         });
         const { labelY, descTop, isElevated, stemBaseY, stemTopY } = labelLayout;
+        const descBoxTop = subLabelHeight > 0 ? descTop + subLabelHeight + 3 : descTop;
         const descWidth =
           descLines.length > 0
             ? Math.max(
@@ -402,6 +428,11 @@ export function NodeLayer({
                 Math.min(184, Math.max(...descLines.map((line) => line.length)) * 5.6 + 14)
               )
             : 0;
+        const memberOverlays = showOverlays
+          ? (item?.overlays ?? [])
+              .map((overlayId) => overlayMap.get(overlayId))
+              .filter((overlay): overlay is OverlayNetwork => Boolean(overlay))
+          : [];
 
         return (
           // biome-ignore lint/a11y/noStaticElementInteractions: SVG node primitive relies on canvas application keyboard navigation and pointer/context gestures.
@@ -583,11 +614,69 @@ export function NodeLayer({
                 >
                   {label}
                 </text>
+                {memberOverlays.length > 0 && (
+                  <g className="draftcube-node-overlays" pointerEvents="none">
+                    {memberOverlays.map((overlay, idx) => {
+                      const dotColor = colorMap
+                        ? resolveDiagramColor(overlay.color, colorMap, '#6366f1')
+                        : (overlay.color ?? '#6366f1');
+                      const cx = pillWidth / 2 - 4 - idx * 8;
+                      const cy = labelY - 11;
+                      return (
+                        <circle
+                          key={overlay.id}
+                          data-overlay-id={overlay.id}
+                          cx={cx}
+                          cy={cy}
+                          r={3.2}
+                          fill={dotColor}
+                          stroke="var(--surface-elevated)"
+                          strokeWidth={1.2}
+                        >
+                          <title>{overlay.name}</title>
+                        </circle>
+                      );
+                    })}
+                  </g>
+                )}
+                {subLabelText.length > 0 && (
+                  <g
+                    className="draftcube-node-sublabel"
+                    data-node-sublabel={viewNode.id}
+                    pointerEvents="none"
+                  >
+                    <rect
+                      x={-subLabelWidth / 2}
+                      y={descTop}
+                      width={subLabelWidth}
+                      height={subLabelHeight}
+                      rx={3.5}
+                      fill="var(--surface-elevated)"
+                      fillOpacity={0.88}
+                      stroke="var(--border-subtle)"
+                      strokeWidth={0.75}
+                      pointerEvents="none"
+                    />
+                    <text
+                      x={0}
+                      y={descTop + 10}
+                      textAnchor="middle"
+                      fontFamily="ui-monospace, SFMono-Regular, Menlo, monospace"
+                      fontSize={9}
+                      fontWeight={500}
+                      fill="var(--text-secondary)"
+                      pointerEvents="none"
+                      style={{ userSelect: 'none' }}
+                    >
+                      {subLabelText}
+                    </text>
+                  </g>
+                )}
                 {descLines.length > 0 && (
                   <g className="draftcube-node-description" pointerEvents="none">
                     <rect
                       x={-descWidth / 2}
-                      y={descTop}
+                      y={descBoxTop}
                       width={descWidth}
                       height={descHeight}
                       rx={4}
@@ -600,7 +689,7 @@ export function NodeLayer({
                     {descLines[0] && (
                       <text
                         x={0}
-                        y={descTop + 11.5}
+                        y={descBoxTop + 11.5}
                         textAnchor="middle"
                         fontSize={9.5}
                         fontWeight={400}
@@ -614,7 +703,7 @@ export function NodeLayer({
                     {descLines[1] && (
                       <text
                         x={0}
-                        y={descTop + 11.5 + descLineHeight}
+                        y={descBoxTop + 11.5 + descLineHeight}
                         textAnchor="middle"
                         fontSize={9.5}
                         fontWeight={400}

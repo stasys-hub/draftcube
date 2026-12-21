@@ -6,6 +6,7 @@ import {
   CORE_ICONS,
   type Coords,
   type CoreIconDefinition,
+  connectorCategorySchema,
   createDiagramFromTemplate,
   type DiagramCommand,
   type DiagramDocument,
@@ -14,12 +15,14 @@ import {
   importInfrastructure,
   MAX_ICON_SCALE,
   MIN_ICON_SCALE,
+  overlayNetworkSchema,
   placeInZone,
   placeRelativeTo,
   STARTER_TEMPLATES,
   safeIdSchema,
   searchCoreIcons,
-  validateDiagram
+  validateDiagram,
+  zoneNetworkSchema
 } from '@draftcube/core';
 import { McpServer, ResourceTemplate } from '@modelcontextprotocol/sdk/server/mcp.js';
 import type { Variables } from '@modelcontextprotocol/sdk/shared/uriTemplate.js';
@@ -58,6 +61,9 @@ const commandInputSchema = z.discriminatedUnion('type', [
     icon: z.string().min(1).optional(),
     description: z.string().optional(),
     tags: z.array(z.string()).optional(),
+    ip: z.string().min(1).max(64).nullable().optional(),
+    subtitle: z.string().min(1).max(80).nullable().optional(),
+    overlays: z.array(z.string().min(1)).nullable().optional(),
     tile: coordsInputSchema,
     labelHeight: z.number().min(0).max(400).optional(),
     iconScale: z.number().min(MIN_ICON_SCALE).max(MAX_ICON_SCALE).optional()
@@ -81,7 +87,8 @@ const commandInputSchema = z.discriminatedUnion('type', [
     from: coordsInputSchema,
     to: coordsInputSchema,
     color: z.string().min(1).optional(),
-    label: z.string().optional()
+    label: z.string().optional(),
+    network: zoneNetworkSchema.nullable().optional()
   }),
   z.object({
     type: z.literal('connectNodes'),
@@ -95,7 +102,24 @@ const commandInputSchema = z.discriminatedUnion('type', [
     style: z.enum(['SOLID', 'DASHED', 'DOTTED']).optional(),
     direction: z.enum(['FORWARD', 'BACKWARD', 'BIDIRECTIONAL', 'NONE']).optional(),
     description: z.string().optional(),
-    labelPosition: z.number().min(0).max(1).optional()
+    labelPosition: z.number().min(0).max(1).optional(),
+    category: connectorCategorySchema.nullable().optional(),
+    speed: z.string().min(1).max(32).nullable().optional()
+  }),
+  z.object({
+    type: z.literal('upsertOverlay'),
+    overlay: overlayNetworkSchema
+  }),
+  z.object({
+    type: z.literal('removeOverlay'),
+    id: safeIdSchema
+  }),
+  z.object({
+    type: z.literal('renumberZoneSubnet'),
+    viewId: z.string().min(1).optional(),
+    zoneId: safeIdSchema,
+    newCidr: z.string().min(1).max(64),
+    updateGateway: z.boolean().optional()
   }),
   z.object({
     type: z.literal('upsertTextBox'),
@@ -546,7 +570,8 @@ export const createDraftcubeMcpServer = (options: CreateDraftcubeMcpServerOption
   server.registerTool(
     'upsert_zone',
     {
-      description: 'Create or update a named bounding zone in a diagram view.',
+      description:
+        'Create or update a named bounding zone in a diagram view, with optional network/subnet metadata.',
       inputSchema: {
         diagramId: safeIdSchema,
         viewId: z.string().min(1).optional(),
@@ -555,7 +580,8 @@ export const createDraftcubeMcpServer = (options: CreateDraftcubeMcpServerOption
         to: coordsInputSchema,
         color: z.string().min(1).optional(),
         label: z.string().optional(),
-        linkedViewId: z.string().min(1).nullable().optional()
+        linkedViewId: z.string().min(1).nullable().optional(),
+        network: zoneNetworkSchema.nullable().optional()
       }
     },
     async (args) => {
@@ -568,7 +594,8 @@ export const createDraftcubeMcpServer = (options: CreateDraftcubeMcpServerOption
         to: args.to,
         ...(args.color !== undefined ? { color: args.color } : {}),
         ...(args.label !== undefined ? { label: args.label } : {}),
-        ...(args.linkedViewId !== undefined ? { linkedViewId: args.linkedViewId } : {})
+        ...(args.linkedViewId !== undefined ? { linkedViewId: args.linkedViewId } : {}),
+        ...(args.network !== undefined ? { network: args.network } : {})
       });
       const saved = await backend.saveDiagram(record.id, document);
       return jsonToolResult({
@@ -593,6 +620,9 @@ export const createDraftcubeMcpServer = (options: CreateDraftcubeMcpServerOption
         icon: z.string().min(1).optional(),
         description: z.string().optional(),
         tags: z.array(z.string()).optional(),
+        ip: z.string().min(1).max(64).nullable().optional(),
+        subtitle: z.string().min(1).max(80).nullable().optional(),
+        overlays: z.array(z.string().min(1)).nullable().optional(),
         labelHeight: z.number().min(0).max(400).optional(),
         iconScale: z.number().min(MIN_ICON_SCALE).max(MAX_ICON_SCALE).optional(),
         linkedViewId: z.string().min(1).nullable().optional(),
@@ -612,6 +642,9 @@ export const createDraftcubeMcpServer = (options: CreateDraftcubeMcpServerOption
         ...(args.icon !== undefined ? { icon: args.icon } : {}),
         ...(args.description !== undefined ? { description: args.description } : {}),
         ...(args.tags !== undefined ? { tags: args.tags } : {}),
+        ...(args.ip !== undefined ? { ip: args.ip } : {}),
+        ...(args.subtitle !== undefined ? { subtitle: args.subtitle } : {}),
+        ...(args.overlays !== undefined ? { overlays: args.overlays } : {}),
         ...(args.labelHeight !== undefined ? { labelHeight: args.labelHeight } : {}),
         ...(args.iconScale !== undefined ? { iconScale: args.iconScale } : {}),
         ...(args.linkedViewId !== undefined ? { linkedViewId: args.linkedViewId } : {}),
@@ -631,7 +664,8 @@ export const createDraftcubeMcpServer = (options: CreateDraftcubeMcpServerOption
   server.registerTool(
     'connect_nodes',
     {
-      description: 'Connect two nodes in a diagram view with optional waypoints and styling.',
+      description:
+        'Connect two nodes in a diagram view with optional waypoints, styling, link category, and speed tag.',
       inputSchema: {
         diagramId: safeIdSchema,
         viewId: z.string().min(1).optional(),
@@ -645,7 +679,9 @@ export const createDraftcubeMcpServer = (options: CreateDraftcubeMcpServerOption
         direction: z.enum(['FORWARD', 'BACKWARD', 'BIDIRECTIONAL', 'NONE']).optional(),
         description: z.string().optional(),
         labelPosition: z.number().min(0).max(1).optional(),
-        animated: z.boolean().optional()
+        animated: z.boolean().optional(),
+        category: connectorCategorySchema.nullable().optional(),
+        speed: z.string().min(1).max(32).nullable().optional()
       }
     },
     async (args) => {
@@ -663,7 +699,9 @@ export const createDraftcubeMcpServer = (options: CreateDraftcubeMcpServerOption
         ...(args.direction !== undefined ? { direction: args.direction } : {}),
         ...(args.description !== undefined ? { description: args.description } : {}),
         ...(args.labelPosition !== undefined ? { labelPosition: args.labelPosition } : {}),
-        ...(args.animated !== undefined ? { animated: args.animated } : {})
+        ...(args.animated !== undefined ? { animated: args.animated } : {}),
+        ...(args.category !== undefined ? { category: args.category } : {}),
+        ...(args.speed !== undefined ? { speed: args.speed } : {})
       });
       const saved = await backend.saveDiagram(record.id, document);
       return jsonToolResult({
@@ -909,6 +947,57 @@ export const createDraftcubeMcpServer = (options: CreateDraftcubeMcpServerOption
           id: view.id,
           name: view.name
         }))
+      });
+    }
+  );
+
+  server.registerTool(
+    'manage_overlay',
+    {
+      description:
+        'Create, update, or remove a document-level overlay network (e.g., Tailscale, WireGuard, NetBird). Removing an overlay clears references from all nodes.',
+      inputSchema: {
+        diagramId: safeIdSchema,
+        action: z.enum(['upsert', 'remove']),
+        id: safeIdSchema,
+        name: z.string().min(1).max(64).optional(),
+        color: z.string().min(1).optional(),
+        cidr: z.string().min(1).max(64).optional()
+      }
+    },
+    async (args) => {
+      const record = await getDiagramOrThrow(backend, args.diagramId);
+      let nextDocument: DiagramDocument;
+
+      if (args.action === 'upsert') {
+        const overlayName = args.name?.trim();
+        if (!overlayName) {
+          throw new Error('A non-empty "name" is required when action is "upsert".');
+        }
+        const { document } = applyCommand(record.document, {
+          type: 'upsertOverlay',
+          overlay: {
+            id: args.id,
+            name: overlayName,
+            ...(args.color !== undefined ? { color: args.color } : {}),
+            ...(args.cidr !== undefined ? { cidr: args.cidr } : {})
+          }
+        });
+        nextDocument = document;
+      } else {
+        const { document } = applyCommand(record.document, {
+          type: 'removeOverlay',
+          id: args.id
+        });
+        nextDocument = document;
+      }
+
+      const saved = await backend.saveDiagram(record.id, nextDocument);
+      return jsonToolResult({
+        id: saved.id,
+        revision: saved.revision,
+        updatedAt: saved.updatedAt,
+        overlays: saved.document.overlays
       });
     }
   );

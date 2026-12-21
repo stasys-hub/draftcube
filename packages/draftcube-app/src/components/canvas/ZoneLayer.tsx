@@ -1,10 +1,12 @@
 import {
   type Coords,
   DEFAULT_TILE_SIZE,
+  formatZoneNetworkBadge,
   isTileInsideZone,
   normalizeBounds,
   type ScreenPoint,
-  type Zone
+  type Zone,
+  type ZoneNetworkBadgeEdge
 } from '@draftcube/core';
 import type React from 'react';
 import { useEffect, useRef } from 'react';
@@ -51,6 +53,8 @@ export interface ZoneLayerProps {
   onDrillIntoView?: (targetViewId: string) => void;
   /** Full horizontal width of one isometric tile in world pixels. */
   tileSize?: number;
+  /** When true (default), zone network badges (VLAN / CIDR) render along their configured edge. */
+  showNetworkBadges?: boolean;
 }
 
 interface ActiveZoneResize {
@@ -85,6 +89,71 @@ interface CornerHandleSpec {
 
 const DEFAULT_ZONE_COLOR = '#3b82f6';
 
+interface ZoneBadgePlacement {
+  midX: number;
+  midY: number;
+  a: number;
+  b: number;
+  c: number;
+  d: number;
+  textY: number;
+}
+
+/**
+ * Computes isometric matrix placement for a zone network badge on one of the 4 diamond edges.
+ * Matches `exportDiagramToSvg` with positive determinant (+0.7396) so text stays left-to-right upright.
+ */
+const resolveZoneBadgePlacement = (
+  edge: ZoneNetworkBadgeEdge,
+  localTop: ScreenPoint,
+  localRight: ScreenPoint,
+  localBottom: ScreenPoint,
+  localLeft: ScreenPoint
+): ZoneBadgePlacement => {
+  switch (edge) {
+    case 'bottom-left':
+      return {
+        midX: (localLeft.x + localBottom.x) / 2,
+        midY: (localLeft.y + localBottom.y) / 2,
+        a: 0.86,
+        b: 0.43,
+        c: -0.86,
+        d: 0.43,
+        textY: -7
+      };
+    case 'top-left':
+      return {
+        midX: (localLeft.x + localTop.x) / 2,
+        midY: (localLeft.y + localTop.y) / 2,
+        a: 0.86,
+        b: -0.43,
+        c: 0.86,
+        d: 0.43,
+        textY: 14
+      };
+    case 'top-right':
+      return {
+        midX: (localTop.x + localRight.x) / 2,
+        midY: (localTop.y + localRight.y) / 2,
+        a: 0.86,
+        b: 0.43,
+        c: -0.86,
+        d: 0.43,
+        textY: 14
+      };
+    default:
+      return {
+        midX: (localBottom.x + localRight.x) / 2,
+        midY: (localBottom.y + localRight.y) / 2,
+        a: 0.86,
+        b: -0.43,
+        c: 0.86,
+        d: 0.43,
+        textY: -7
+      };
+  }
+};
+
 /**
  * Renders isometric zones as translucent diamond polygons with isometric-aligned labels and
  * non-flipping 4-corner resize handles when a single zone is selected in `select` mode.
@@ -105,7 +174,8 @@ export function ZoneLayer({
   registerDragCancel,
   linkedViewNames,
   onDrillIntoView,
-  tileSize = DEFAULT_TILE_SIZE
+  tileSize = DEFAULT_TILE_SIZE,
+  showNetworkBadges = true
 }: ZoneLayerProps) {
   const resizeRef = useRef<ActiveZoneResize | null>(null);
   const dragRef = useRef<ActiveZoneDrag | null>(null);
@@ -504,6 +574,67 @@ export function ZoneLayer({
                 </text>
               </g>
             )}
+
+            {showNetworkBadges &&
+              (() => {
+                const networkBadge = formatZoneNetworkBadge(zone.network);
+                if (!networkBadge) return null;
+                const edge: ZoneNetworkBadgeEdge = zone.network?.badgeEdge ?? 'bottom-right';
+                const { midX, midY, a, b, c, d, textY } = resolveZoneBadgePlacement(
+                  edge,
+                  localTop,
+                  localRight,
+                  localBottom,
+                  localLeft
+                );
+                const tooltipParts = [networkBadge];
+                if (zone.network?.gateway?.trim()) {
+                  tooltipParts.push(`Gateway: ${zone.network.gateway.trim()}`);
+                }
+                if (zone.network?.note?.trim()) {
+                  tooltipParts.push(zone.network.note.trim());
+                }
+                const badgeColor = isDropTarget || isSelected ? 'var(--accent)' : zoneColor;
+                const badgePillWidth = Math.max(40, networkBadge.length * 6.5 + 12);
+                return (
+                  <g
+                    className="draftcube-zone-network-badge"
+                    data-network-badge={networkBadge}
+                    transform={`matrix(${a}, ${b}, ${c}, ${d}, ${midX}, ${midY})`}
+                    pointerEvents="none"
+                  >
+                    <title>{tooltipParts.join(' · ')}</title>
+                    <rect
+                      className="draftcube-zone-network-badge-bg"
+                      x={-badgePillWidth / 2}
+                      y={textY - 11}
+                      width={badgePillWidth}
+                      height={15}
+                      rx={4}
+                      fill="var(--surface-elevated)"
+                      fillOpacity={0.8}
+                      stroke={badgeColor}
+                      strokeOpacity={0.35}
+                      strokeWidth={0.9}
+                      pointerEvents="none"
+                    />
+                    <text
+                      x={0}
+                      y={textY}
+                      textAnchor="middle"
+                      data-badge-edge={edge}
+                      fontFamily="ui-monospace, SFMono-Regular, Menlo, monospace"
+                      fontSize={10.5}
+                      fontWeight={600}
+                      letterSpacing="0.02em"
+                      fill={badgeColor}
+                      style={{ userSelect: 'none' }}
+                    >
+                      {networkBadge}
+                    </text>
+                  </g>
+                );
+              })()}
 
             {(() => {
               const linkedViewId = zone.linkedViewId;

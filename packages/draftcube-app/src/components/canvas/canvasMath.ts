@@ -1,5 +1,6 @@
 import {
   type Connector,
+  type ConnectorCategory,
   type Coords,
   DEFAULT_TILE_SIZE,
   type DiagramCommand,
@@ -507,22 +508,32 @@ export const buildConnectNodesCommand = (
   connector: Connector,
   sourceItemId: string,
   targetItemId: string,
-  waypoints: readonly Coords[]
-): DiagramCommand => ({
-  type: 'connectNodes',
-  viewId,
-  id: connector.id,
-  sourceItemId,
-  targetItemId,
-  waypoints: waypoints.map((tile) => ({ x: tile.x, y: tile.y })),
-  width: connector.width,
-  style: connector.style,
-  direction: connector.direction,
-  ...(connector.color !== undefined ? { color: connector.color } : {}),
-  ...(connector.description !== undefined ? { description: connector.description } : {}),
-  ...(connector.labelPosition !== undefined ? { labelPosition: connector.labelPosition } : {}),
-  ...(connector.animated ? { animated: true } : {})
-});
+  waypoints: readonly Coords[],
+  overrides?: {
+    category?: ConnectorCategory | null;
+    speed?: string | null;
+  }
+): DiagramCommand => {
+  const category = overrides?.category !== undefined ? overrides.category : connector.category;
+  const speed = overrides?.speed !== undefined ? overrides.speed : connector.speed;
+  return {
+    type: 'connectNodes',
+    viewId,
+    id: connector.id,
+    sourceItemId,
+    targetItemId,
+    waypoints: waypoints.map((tile) => ({ x: tile.x, y: tile.y })),
+    width: connector.width,
+    style: connector.style,
+    direction: connector.direction,
+    ...(connector.color !== undefined ? { color: connector.color } : {}),
+    ...(connector.description !== undefined ? { description: connector.description } : {}),
+    ...(connector.labelPosition !== undefined ? { labelPosition: connector.labelPosition } : {}),
+    ...(connector.animated ? { animated: true } : {}),
+    ...(category !== undefined ? { category } : {}),
+    ...(speed !== undefined ? { speed } : {})
+  };
+};
 
 /**
  * Finds the index (`0 .. anchorPoints.length - 2`) of the anchor-to-anchor segment closest
@@ -601,8 +612,7 @@ export type WheelGestureAction =
 
 const LINE_MODE_PAN_SCALE = 16;
 const PAGE_MODE_PAN_SCALE = 120;
-const MOUSE_WHEEL_NOTCH_MIN_PX = 100;
-const MOUSE_WHEEL_NOTCH_STEP_PX = 20;
+const MOUSE_WHEEL_MIN_PX = 48;
 
 const normalizeZero = (value: number): number => (value === 0 ? 0 : value);
 
@@ -628,22 +638,33 @@ const toPanAction = (input: WheelGestureInput): WheelGestureAction => {
 };
 
 /**
+ * Returns `true` when running on an Apple platform (macOS/iOS/iPadOS) where vertical
+ * two-finger trackpad scrolls emit pixel wheel events with `deltaX === 0`.
+ */
+export const isMacPlatform = (): boolean =>
+  typeof navigator !== 'undefined' &&
+  /Mac|iPhone|iPad|iPod/i.test(navigator.platform || navigator.userAgent);
+
+/**
  * Classifies a DOM `wheel` event into a canvas pan or zoom action based on the user's
  * `wheelBehavior` preference (`'auto'`, `'trackpad'`, or `'mouse'`).
  *
  * - `ctrlKey` (trackpad pinch on macOS/Windows/Linux) and `metaKey` (`⌘ + Scroll`) always zoom.
- * - `'auto'` detects two-finger trackpad swipes (horizontal motion, fractional deltas, small
- *   pixel steps, or active momentum tail) as pan, while discrete mouse wheel ticks zoom.
+ * - `'auto'` detects shift-scroll, horizontal swipes (`deltaX !== 0`), and active trackpad
+ *   momentum tails as pan, and line/page wheel events as zoom.
+ * - For vertical-only pixel wheel events (`deltaX === 0 && !shiftKey`), macOS keeps small
+ *   `< 48px` deltas as two-finger trackpad pan and zooms at `>= 48px`, while Linux/Windows
+ *   always zooms so hi-res mouse wheel ticks (e.g. Wayland `REL_WHEEL_HI_RES` `15–40px`) zoom.
  *
  * @param input - Subset of `WheelEvent` fields describing the gesture.
  * @param mode - Active `wheelBehavior` preference.
- * @param options - Optional gesture-session state (`isTrackpadPanActive` preserves pan through momentum).
+ * @param options - Optional gesture-session state (`isTrackpadPanActive`) and platform flag (`isMac`).
  * @returns Classified pan delta or zoom action.
  */
 export const classifyWheelGesture = (
   input: WheelGestureInput,
   mode: WheelBehavior,
-  options: { isTrackpadPanActive?: boolean } = {}
+  options: { isTrackpadPanActive?: boolean; isMac?: boolean } = {}
 ): WheelGestureAction => {
   if (input.ctrlKey || input.metaKey) {
     return { type: 'zoom', deltaY: input.deltaY, isPinch: input.ctrlKey };
@@ -667,17 +688,19 @@ export const classifyWheelGesture = (
     return { type: 'zoom', deltaY: input.deltaY, isPinch: false };
   }
 
-  // Classic notched mouse wheel (e.g. 100 / 120 / 240 px vertical-only integer ticks).
-  const absY = Math.abs(input.deltaY);
-  const isDiscreteMouseNotch =
-    input.deltaX === 0 &&
-    Number.isInteger(input.deltaY) &&
-    absY >= MOUSE_WHEEL_NOTCH_MIN_PX &&
-    absY % MOUSE_WHEEL_NOTCH_STEP_PX === 0;
-
-  if (isDiscreteMouseNotch) {
-    return { type: 'zoom', deltaY: input.deltaY, isPinch: false };
+  // Shift-scroll pans horizontally; any horizontal component indicates a two-finger swipe.
+  if (input.shiftKey || input.deltaX !== 0) {
+    return toPanAction(input);
   }
 
-  return toPanAction(input);
+  // On macOS, vertical-only pixel deltas < 48px come from two-finger trackpad scrolling.
+  if (options.isMac) {
+    if (Math.abs(input.deltaY) >= MOUSE_WHEEL_MIN_PX) {
+      return { type: 'zoom', deltaY: input.deltaY, isPinch: false };
+    }
+    return toPanAction(input);
+  }
+
+  // On Linux/Windows, vertical-only pixel ticks (including Wayland hi-res 15–40px) zoom.
+  return { type: 'zoom', deltaY: input.deltaY, isPinch: false };
 };

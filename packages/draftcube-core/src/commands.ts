@@ -1,11 +1,16 @@
 import type { CommandResult, DiagramCommand } from './contracts.js';
-import { normalizeBounds } from './geometry.js';
+import { isTileInsideZone, normalizeBounds } from './geometry.js';
+import { parseIpv4Cidr, renumberIpv4InCidr, ZONE_NETWORK_BADGE_EDGES } from './network.js';
 import {
+  type ConnectorCategory,
   type Coords,
   type DiagramDocument,
   type DiagramView,
   MAX_ICON_SCALE,
-  MIN_ICON_SCALE
+  MIN_ICON_SCALE,
+  type OverlayNetwork,
+  SAFE_ID_REGEX,
+  type ZoneNetwork
 } from './schema/diagram.js';
 import { wouldCreateViewCycle } from './viewHierarchy.js';
 
@@ -76,6 +81,91 @@ const resolveLinkedViewId = (
   return trimmed;
 };
 
+const resolveOptionalText = (
+  requested: string | null | undefined,
+  existing: string | undefined,
+  maxLength: number,
+  label: string
+): string | undefined => {
+  if (requested === undefined) return existing;
+  if (requested === null) return undefined;
+  const trimmed = requested.trim();
+  if (trimmed.length === 0) return undefined;
+  if (trimmed.length > maxLength) {
+    throw new Error(`${label} must not exceed ${maxLength} characters.`);
+  }
+  return trimmed;
+};
+
+const resolveOptionalOverlays = (
+  requested: string[] | null | undefined,
+  existing: string[] | undefined
+): string[] | undefined => {
+  if (requested === undefined) return existing ? [...existing] : undefined;
+  if (requested === null) return undefined;
+  const deduped = Array.from(new Set(requested.map((id) => id.trim()).filter(Boolean)));
+  return deduped.length > 0 ? deduped : undefined;
+};
+
+const resolveOptionalCategory = (
+  requested: ConnectorCategory | null | undefined,
+  existing: ConnectorCategory | undefined
+): ConnectorCategory | undefined => {
+  if (requested === undefined) return existing;
+  if (requested === null) return undefined;
+  return requested;
+};
+
+const normalizeZoneNetwork = (
+  requested: ZoneNetwork | null | undefined,
+  existing: ZoneNetwork | undefined
+): ZoneNetwork | undefined => {
+  if (requested === undefined) {
+    return existing ? { ...existing } : undefined;
+  }
+  if (requested === null) {
+    return undefined;
+  }
+  const normalized: ZoneNetwork = {};
+  if (requested.cidr !== undefined) {
+    const cidr = requested.cidr.trim();
+    if (cidr.length > 0) {
+      if (cidr.length > 64) {
+        throw new Error('Zone network CIDR must not exceed 64 characters.');
+      }
+      normalized.cidr = cidr;
+    }
+  }
+  if (requested.vlanId !== undefined) {
+    if (!Number.isInteger(requested.vlanId) || requested.vlanId < 1 || requested.vlanId > 4094) {
+      throw new Error('Zone VLAN ID must be an integer between 1 and 4094.');
+    }
+    normalized.vlanId = requested.vlanId;
+  }
+  if (requested.gateway !== undefined) {
+    const gateway = requested.gateway.trim();
+    if (gateway.length > 0) {
+      if (gateway.length > 64) {
+        throw new Error('Zone gateway must not exceed 64 characters.');
+      }
+      normalized.gateway = gateway;
+    }
+  }
+  if (requested.note !== undefined) {
+    if (requested.note.length > 120) {
+      throw new Error('Zone network note must not exceed 120 characters.');
+    }
+    normalized.note = requested.note;
+  }
+  if (requested.badgeEdge !== undefined) {
+    if (!ZONE_NETWORK_BADGE_EDGES.includes(requested.badgeEdge)) {
+      throw new Error(`Invalid zone network badgeEdge "${String(requested.badgeEdge)}".`);
+    }
+    normalized.badgeEdge = requested.badgeEdge;
+  }
+  return normalized;
+};
+
 const cloneViewContents = (
   sourceView: DiagramView,
   targetViewId: string,
@@ -106,7 +196,8 @@ const cloneViewContents = (
     ...(zone.label !== undefined ? { label: zone.label } : {}),
     ...(zone.linkedViewId !== undefined && zone.linkedViewId !== targetViewId
       ? { linkedViewId: zone.linkedViewId }
-      : {})
+      : {}),
+    ...(zone.network !== undefined ? { network: { ...zone.network } } : {})
   }));
 
   const anchorIdMap = new Map<string, string>();
@@ -141,7 +232,9 @@ const cloneViewContents = (
     direction: conn.direction,
     ...(conn.description !== undefined ? { description: conn.description } : {}),
     ...(conn.labelPosition !== undefined ? { labelPosition: conn.labelPosition } : {}),
-    ...(conn.animated ? { animated: true } : {})
+    ...(conn.animated ? { animated: true } : {}),
+    ...(conn.category !== undefined ? { category: conn.category } : {}),
+    ...(conn.speed !== undefined ? { speed: conn.speed } : {})
   }));
 
   const textBoxes = sourceView.textBoxes.map((tb) => ({
@@ -229,12 +322,23 @@ const applyCommandMutable = (next: DiagramDocument, command: DiagramCommand): vo
 
       const itemIdx = next.items.findIndex((item) => item.id === command.id);
       const existingItem = itemIdx >= 0 ? next.items[itemIdx] : undefined;
+      const nextIp = resolveOptionalText(command.ip, existingItem?.ip, 64, 'Node IP');
+      const nextSubtitle = resolveOptionalText(
+        command.subtitle,
+        existingItem?.subtitle,
+        80,
+        'Node subtitle'
+      );
+      const nextOverlays = resolveOptionalOverlays(command.overlays, existingItem?.overlays);
       const nextItem = {
         id: command.id,
         name: command.name,
         icon: command.icon ?? existingItem?.icon ?? 'core:server',
         ...(command.description !== undefined ? { description: command.description } : {}),
-        ...(command.tags !== undefined ? { tags: [...command.tags] } : {})
+        ...(command.tags !== undefined ? { tags: [...command.tags] } : {}),
+        ...(nextIp !== undefined ? { ip: nextIp } : {}),
+        ...(nextSubtitle !== undefined ? { subtitle: nextSubtitle } : {}),
+        ...(nextOverlays !== undefined ? { overlays: nextOverlays } : {})
       };
       if (itemIdx >= 0) next.items[itemIdx] = nextItem;
       else next.items.push(nextItem);
@@ -318,13 +422,15 @@ const applyCommandMutable = (next: DiagramDocument, command: DiagramCommand): vo
         existingZone?.linkedViewId,
         view.id
       );
+      const nextNetwork = normalizeZoneNetwork(command.network, existingZone?.network);
       const nextZone = {
         id: command.id,
         from,
         to,
         ...(command.color !== undefined ? { color: command.color } : {}),
         ...(command.label !== undefined ? { label: command.label } : {}),
-        ...(nextLinkedViewId !== undefined ? { linkedViewId: nextLinkedViewId } : {})
+        ...(nextLinkedViewId !== undefined ? { linkedViewId: nextLinkedViewId } : {}),
+        ...(nextNetwork !== undefined ? { network: nextNetwork } : {})
       };
       if (zoneIdx >= 0) view.zones[zoneIdx] = nextZone;
       else view.zones.push(nextZone);
@@ -352,6 +458,14 @@ const applyCommandMutable = (next: DiagramDocument, command: DiagramCommand): vo
       }
 
       const connIdx = view.connectors.findIndex((c) => c.id === command.id);
+      const existingConn = connIdx >= 0 ? view.connectors[connIdx] : undefined;
+      const nextCategory = resolveOptionalCategory(command.category, existingConn?.category);
+      const nextSpeed = resolveOptionalText(
+        command.speed,
+        existingConn?.speed,
+        32,
+        'Connector speed'
+      );
       const nextConn = {
         id: command.id,
         anchors,
@@ -361,10 +475,97 @@ const applyCommandMutable = (next: DiagramDocument, command: DiagramCommand): vo
         ...(command.color !== undefined ? { color: command.color } : {}),
         ...(command.description !== undefined ? { description: command.description } : {}),
         ...(command.labelPosition !== undefined ? { labelPosition: command.labelPosition } : {}),
-        ...(command.animated ? { animated: true } : {})
+        ...(command.animated ? { animated: true } : {}),
+        ...(nextCategory !== undefined ? { category: nextCategory } : {}),
+        ...(nextSpeed !== undefined ? { speed: nextSpeed } : {})
       };
       if (connIdx >= 0) view.connectors[connIdx] = nextConn;
       else view.connectors.push(nextConn);
+      break;
+    }
+    case 'upsertOverlay': {
+      const overlayId = assertNonEmpty(command.overlay.id, 'Overlay ID').trim();
+      if (!SAFE_ID_REGEX.test(overlayId)) {
+        throw new Error(`Overlay ID "${overlayId}" is invalid.`);
+      }
+      const overlayName = assertNonEmpty(command.overlay.name, 'Overlay name').trim();
+      if (overlayName.length > 64) {
+        throw new Error('Overlay name must not exceed 64 characters.');
+      }
+      const normalizedOverlay: OverlayNetwork = {
+        id: overlayId,
+        name: overlayName
+      };
+      if (command.overlay.color !== undefined) {
+        const color = command.overlay.color.trim();
+        if (color.length > 0) normalizedOverlay.color = color;
+      }
+      if (command.overlay.cidr !== undefined) {
+        const cidr = command.overlay.cidr.trim();
+        if (cidr.length > 0) {
+          if (cidr.length > 64) {
+            throw new Error('Overlay CIDR must not exceed 64 characters.');
+          }
+          normalizedOverlay.cidr = cidr;
+        }
+      }
+      const overlayIdx = next.overlays.findIndex((o) => o.id === overlayId);
+      if (overlayIdx >= 0) next.overlays[overlayIdx] = normalizedOverlay;
+      else next.overlays.push(normalizedOverlay);
+      break;
+    }
+    case 'removeOverlay': {
+      const targetId = assertNonEmpty(command.id, 'Overlay ID').trim();
+      next.overlays = next.overlays.filter((overlay) => overlay.id !== targetId);
+      for (const item of next.items) {
+        if (!item.overlays) continue;
+        const filtered = item.overlays.filter((id) => id !== targetId);
+        if (filtered.length > 0) {
+          item.overlays = filtered;
+        } else {
+          delete item.overlays;
+        }
+      }
+      break;
+    }
+    case 'renumberZoneSubnet': {
+      const view = resolveView(next, command.viewId);
+      const zoneId = assertNonEmpty(command.zoneId, 'Zone ID').trim();
+      const zone = view.zones.find((z) => z.id === zoneId);
+      if (!zone) {
+        throw new Error(`Zone "${zoneId}" not found in view "${view.id}".`);
+      }
+      const newCidr = command.newCidr.trim();
+      if (!parseIpv4Cidr(newCidr)) {
+        throw new Error(`New CIDR "${command.newCidr}" is not a valid IPv4 CIDR block.`);
+      }
+      const oldCidr = zone.network?.cidr;
+      const nextNetwork: ZoneNetwork = {
+        ...(zone.network ?? {}),
+        cidr: newCidr
+      };
+
+      if (oldCidr && parseIpv4Cidr(oldCidr)) {
+        if (command.updateGateway !== false && nextNetwork.gateway) {
+          const rewrittenGateway = renumberIpv4InCidr(nextNetwork.gateway, oldCidr, newCidr);
+          if (rewrittenGateway !== null) {
+            nextNetwork.gateway = rewrittenGateway;
+          }
+        }
+
+        const memberIds = new Set(
+          view.items.filter((vi) => isTileInsideZone(vi.tile, zone)).map((vi) => vi.id)
+        );
+        for (const item of next.items) {
+          if (!memberIds.has(item.id) || !item.ip) continue;
+          const rewrittenIp = renumberIpv4InCidr(item.ip, oldCidr, newCidr);
+          if (rewrittenIp !== null) {
+            item.ip = rewrittenIp;
+          }
+        }
+      }
+
+      zone.network = nextNetwork;
       break;
     }
     case 'upsertTextBox': {

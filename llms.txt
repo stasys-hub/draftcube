@@ -1,11 +1,11 @@
 # Draftcube
 
-> Self-hostable, AI-native 2.5D isometric architecture diagram editor with a headless TypeScript v2 core, deterministic Compose/Podman/Kubernetes importers, native MCP server (19 tools, 4 resources, 2 prompts), and live WebSocket canvas sync.
+> Self-hostable, AI-native 2.5D isometric architecture diagram editor with a headless TypeScript v2 core, deterministic Compose/Podman/Kubernetes importers, native MCP server (20 tools, 4 resources, 2 prompts), and live WebSocket canvas sync.
 
 ## Documentation
 
 - [README.md](./README.md): Project overview, monorepo layout, quick start, and quality gates.
-- [docs/AI_AND_MCP.md](./docs/AI_AND_MCP.md): Streamable HTTP (`/mcp`) and `stdio` MCP setup, all 19 tools, 4 resources, 2 prompts, Agent Skill installation, and security notes.
+- [docs/AI_AND_MCP.md](./docs/AI_AND_MCP.md): Streamable HTTP (`/mcp`) and `stdio` MCP setup, all 20 tools, 4 resources, 2 prompts, Agent Skill installation, and security notes.
 - [LLM-GENERATION-GUIDE.md](./LLM-GENERATION-GUIDE.md): Draftcube v2 JSON format specification, 18 built-in `core:*` icons, coordinate and `labelHeight` rules, and valid v2 example.
 - [docs/SELF_HOSTING.md](./docs/SELF_HOSTING.md): Docker Compose deployment, `AUTH_TOKEN` Bearer auth, reverse proxies (Caddy, Traefik, Nginx), optional icon packs, and backups.
 - [AGENTS.md](./AGENTS.md): Repository engineering standards, testing expectations, licensing rules, and ADR governance.

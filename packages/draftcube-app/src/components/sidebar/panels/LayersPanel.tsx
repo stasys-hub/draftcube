@@ -1,8 +1,10 @@
-import { ChevronDown, ChevronRight, Search, Trash2, X } from 'lucide-react';
+import { isValidCidr } from '@draftcube/core';
+import { ChevronDown, ChevronRight, Eye, EyeOff, Plus, Search, Trash2, X } from 'lucide-react';
 import type React from 'react';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Badge, Input } from '@/components/ui/primitives';
+import { Badge, Button, Input } from '@/components/ui/primitives';
 import { cn } from '@/lib/cn';
+import { CONNECTOR_CATEGORIES, createOverlayId, OVERLAY_COLOR_PRESETS } from '@/lib/networkLayers';
 import { useEditorStore } from '@/store/editorStore';
 import type { SelectionState } from '@/types/editor';
 
@@ -163,8 +165,25 @@ export const LayersPanel = () => {
   const setSelection = useEditorStore((s) => s.setSelection);
   const setHoveredNodeId = useEditorStore((s) => s.setHoveredNodeId);
   const executeCommand = useEditorStore((s) => s.executeCommand);
+  const hiddenConnectorCategories = useEditorStore((s) => s.hiddenConnectorCategories);
+  const toggleConnectorCategoryVisibility = useEditorStore(
+    (s) => s.toggleConnectorCategoryVisibility
+  );
+  const resetConnectorLayerFilters = useEditorStore((s) => s.resetConnectorLayerFilters);
+  const showOverlays = useEditorStore((s) => s.showOverlays);
+  const setShowOverlays = useEditorStore((s) => s.setShowOverlays);
+  const upsertOverlay = useEditorStore((s) => s.upsertOverlay);
+  const removeOverlay = useEditorStore((s) => s.removeOverlay);
 
   const [query, setQuery] = useState('');
+  const [linkLayersOpen, setLinkLayersOpen] = useState(true);
+  const [overlaysOpen, setOverlaysOpen] = useState(true);
+  const [newOverlayName, setNewOverlayName] = useState('');
+  const [newOverlayColor, setNewOverlayColor] = useState<string>(
+    OVERLAY_COLOR_PRESETS[0] ?? '#6366f1'
+  );
+  const [newOverlayCidr, setNewOverlayCidr] = useState('');
+  const [showOverlayForm, setShowOverlayForm] = useState(false);
   const lastAnchorRef = useRef<Partial<Record<LayerKind, string>>>({});
   const hoveredFromPanelRef = useRef<string | null>(null);
 
@@ -229,6 +248,49 @@ export const LayersPanel = () => {
       }))
     };
   }, [activeView, document.items]);
+
+  const colorMap = useMemo(
+    () => new Map(document.colors.map((c) => [c.id, c.value])),
+    [document.colors]
+  );
+
+  const categoryCounts = useMemo(() => {
+    const counts = new Map<string, number>();
+    if (!activeView) return counts;
+    for (const conn of activeView.connectors) {
+      if (conn.category) {
+        counts.set(conn.category, (counts.get(conn.category) ?? 0) + 1);
+      }
+    }
+    return counts;
+  }, [activeView]);
+
+  const overlayMemberCounts = useMemo(() => {
+    const counts = new Map<string, number>();
+    for (const item of document.items) {
+      for (const overlayId of item.overlays ?? []) {
+        counts.set(overlayId, (counts.get(overlayId) ?? 0) + 1);
+      }
+    }
+    return counts;
+  }, [document.items]);
+
+  const handleCreateOverlay = () => {
+    const name = newOverlayName.trim();
+    const cidr = newOverlayCidr.trim();
+    if (!name) return;
+    if (cidr.length > 0 && !isValidCidr(cidr)) return;
+    const existingIds = new Set(document.overlays.map((o) => o.id));
+    upsertOverlay({
+      id: createOverlayId(name, existingIds),
+      name,
+      color: newOverlayColor,
+      ...(cidr.length > 0 ? { cidr } : {})
+    });
+    setNewOverlayName('');
+    setNewOverlayCidr('');
+    setShowOverlayForm(false);
+  };
 
   if (!activeView) {
     return <p className="text-xs text-[var(--text-muted)]">No active view found.</p>;
@@ -384,6 +446,264 @@ export const LayersPanel = () => {
                 executeCommand({ type: 'removeElements', viewId, textBoxIds: [id] })
               }
             />
+          )}
+
+          {!normalizedQuery && (
+            <>
+              <div className="flex flex-col gap-1 border-t border-[var(--border-subtle)] pt-2">
+                <div className="flex items-center justify-between gap-1">
+                  <button
+                    type="button"
+                    onClick={() => setLinkLayersOpen((prev) => !prev)}
+                    className={cn(
+                      'flex flex-1 items-center justify-between rounded-lg px-2 py-1.5 text-xs font-medium',
+                      'text-[var(--text-secondary)] hover:bg-[var(--surface-subtle)] hover:text-[var(--text-primary)]',
+                      'transition-colors cursor-pointer'
+                    )}
+                  >
+                    <span className="flex items-center gap-1.5">
+                      {linkLayersOpen ? (
+                        <ChevronDown className="h-3.5 w-3.5" />
+                      ) : (
+                        <ChevronRight className="h-3.5 w-3.5" />
+                      )}
+                      <span>Link Layers</span>
+                    </span>
+                    {hiddenConnectorCategories.length > 0 && (
+                      <Badge variant="neutral" className="text-[10px]">
+                        {hiddenConnectorCategories.length} hidden
+                      </Badge>
+                    )}
+                  </button>
+                  {hiddenConnectorCategories.length > 0 && (
+                    <button
+                      type="button"
+                      onClick={resetConnectorLayerFilters}
+                      className="rounded-md px-1.5 py-1 text-[10px] font-medium text-[var(--accent)] hover:bg-[var(--accent-soft)] cursor-pointer"
+                    >
+                      Show all
+                    </button>
+                  )}
+                </div>
+
+                {linkLayersOpen && (
+                  <ul className="flex flex-col gap-1 pl-2" data-testid="link-layers-list">
+                    {CONNECTOR_CATEGORIES.map((category) => {
+                      const isHidden = hiddenConnectorCategories.includes(category.id);
+                      const count = categoryCounts.get(category.id) ?? 0;
+                      return (
+                        <li key={category.id}>
+                          <button
+                            type="button"
+                            aria-pressed={!isHidden}
+                            data-testid={`link-layer-toggle-${category.id}`}
+                            onClick={() => toggleConnectorCategoryVisibility(category.id)}
+                            className={cn(
+                              'flex w-full items-center justify-between rounded-lg border px-2 py-1.5 text-xs transition-colors cursor-pointer',
+                              isHidden
+                                ? 'border-transparent bg-[var(--surface-subtle)]/50 text-[var(--text-muted)] opacity-70 hover:opacity-100'
+                                : 'border-transparent bg-[var(--surface-subtle)] text-[var(--text-primary)] hover:bg-[var(--surface-hover)]'
+                            )}
+                          >
+                            <span className="flex items-center gap-2">
+                              <span
+                                aria-hidden="true"
+                                className="h-2.5 w-2.5 rounded-full"
+                                style={{
+                                  backgroundColor: isHidden ? 'var(--text-muted)' : category.color
+                                }}
+                              />
+                              <span className={cn(isHidden && 'line-through')}>
+                                {category.label}
+                              </span>
+                            </span>
+                            <span className="flex items-center gap-1.5">
+                              <span className="font-mono text-[10px] text-[var(--text-muted)]">
+                                {count}
+                              </span>
+                              {isHidden ? (
+                                <EyeOff className="h-3.5 w-3.5 text-[var(--text-muted)]" />
+                              ) : (
+                                <Eye className="h-3.5 w-3.5 text-[var(--text-secondary)]" />
+                              )}
+                            </span>
+                          </button>
+                        </li>
+                      );
+                    })}
+                  </ul>
+                )}
+              </div>
+
+              <div className="flex flex-col gap-1 border-t border-[var(--border-subtle)] pt-2">
+                <div className="flex items-center justify-between gap-1">
+                  <button
+                    type="button"
+                    onClick={() => setOverlaysOpen((prev) => !prev)}
+                    className={cn(
+                      'flex flex-1 items-center gap-1.5 rounded-lg px-2 py-1.5 text-xs font-medium',
+                      'text-[var(--text-secondary)] hover:bg-[var(--surface-subtle)] hover:text-[var(--text-primary)]',
+                      'transition-colors cursor-pointer'
+                    )}
+                  >
+                    {overlaysOpen ? (
+                      <ChevronDown className="h-3.5 w-3.5" />
+                    ) : (
+                      <ChevronRight className="h-3.5 w-3.5" />
+                    )}
+                    <span>Overlay Networks</span>
+                  </button>
+                  <button
+                    type="button"
+                    aria-label={showOverlays ? 'Hide overlays' : 'Show overlays'}
+                    aria-pressed={showOverlays}
+                    onClick={() => setShowOverlays(!showOverlays)}
+                    className="flex h-6 w-6 items-center justify-center rounded-md text-[var(--text-secondary)] hover:bg-[var(--surface-subtle)] hover:text-[var(--text-primary)] cursor-pointer"
+                  >
+                    {showOverlays ? (
+                      <Eye className="h-3.5 w-3.5" />
+                    ) : (
+                      <EyeOff className="h-3.5 w-3.5 text-[var(--text-muted)]" />
+                    )}
+                  </button>
+                  <button
+                    type="button"
+                    aria-label="New overlay network"
+                    onClick={() => {
+                      setOverlaysOpen(true);
+                      setShowOverlayForm((prev) => !prev);
+                    }}
+                    className="flex h-6 w-6 items-center justify-center rounded-md text-[var(--text-secondary)] hover:bg-[var(--surface-subtle)] hover:text-[var(--text-primary)] cursor-pointer"
+                  >
+                    <Plus className="h-3.5 w-3.5" />
+                  </button>
+                </div>
+
+                {overlaysOpen && (
+                  <div
+                    className="flex flex-col gap-1.5 pl-2"
+                    data-testid="overlay-networks-section"
+                  >
+                    {showOverlayForm && (
+                      <div className="flex flex-col gap-1.5 rounded-lg border border-[var(--border-subtle)] bg-[var(--surface-subtle)] p-2">
+                        <Input
+                          aria-label="Overlay name"
+                          placeholder="Name (e.g. Tailscale)"
+                          value={newOverlayName}
+                          onChange={(event) => setNewOverlayName(event.target.value)}
+                          onKeyDown={(event) => {
+                            if (event.key === 'Enter') {
+                              event.preventDefault();
+                              handleCreateOverlay();
+                            }
+                          }}
+                        />
+                        <Input
+                          aria-label="Overlay CIDR"
+                          placeholder="CIDR (optional, e.g. 100.64.0.0/10)"
+                          value={newOverlayCidr}
+                          onChange={(event) => setNewOverlayCidr(event.target.value)}
+                          onKeyDown={(event) => {
+                            if (event.key === 'Enter') {
+                              event.preventDefault();
+                              handleCreateOverlay();
+                            }
+                          }}
+                          className={cn(
+                            'font-mono',
+                            newOverlayCidr.trim().length > 0 &&
+                              !isValidCidr(newOverlayCidr.trim()) &&
+                              'border-rose-500 focus:border-rose-500'
+                          )}
+                        />
+                        <div className="flex items-center justify-between gap-2">
+                          <div className="flex gap-1">
+                            {OVERLAY_COLOR_PRESETS.map((swatch) => (
+                              <button
+                                key={swatch}
+                                type="button"
+                                aria-label={`Overlay color ${swatch}`}
+                                aria-pressed={newOverlayColor === swatch}
+                                onClick={() => setNewOverlayColor(swatch)}
+                                style={{ backgroundColor: swatch }}
+                                className={cn(
+                                  'h-4 w-4 rounded-full border cursor-pointer',
+                                  newOverlayColor === swatch
+                                    ? 'border-[var(--text-primary)] ring-1 ring-[var(--accent)]'
+                                    : 'border-transparent'
+                                )}
+                              />
+                            ))}
+                          </div>
+                          <Button
+                            size="sm"
+                            variant="default"
+                            disabled={
+                              !newOverlayName.trim() ||
+                              (newOverlayCidr.trim().length > 0 &&
+                                !isValidCidr(newOverlayCidr.trim()))
+                            }
+                            onClick={handleCreateOverlay}
+                          >
+                            Add
+                          </Button>
+                        </div>
+                      </div>
+                    )}
+
+                    {document.overlays.length === 0 ? (
+                      <p className="px-4 py-1 text-[11px] text-[var(--text-muted)]">No overlays</p>
+                    ) : (
+                      <ul className="flex flex-col gap-1">
+                        {document.overlays.map((overlay) => {
+                          const dotColor =
+                            (overlay.color ? colorMap.get(overlay.color) : undefined) ??
+                            overlay.color ??
+                            '#6366f1';
+                          const memberCount = overlayMemberCounts.get(overlay.id) ?? 0;
+                          return (
+                            <li
+                              key={overlay.id}
+                              data-overlay-row={overlay.id}
+                              className="group flex items-center gap-2 rounded-lg bg-[var(--surface-subtle)] px-2 py-1.5"
+                            >
+                              <span
+                                aria-hidden="true"
+                                className="h-2.5 w-2.5 shrink-0 rounded-full"
+                                style={{ backgroundColor: dotColor }}
+                              />
+                              <div className="min-w-0 flex-1">
+                                <p className="truncate text-xs font-medium text-[var(--text-primary)]">
+                                  {overlay.name}
+                                </p>
+                                <p className="truncate font-mono text-[10px] text-[var(--text-muted)]">
+                                  {overlay.cidr
+                                    ? `${overlay.cidr} · ${memberCount} nodes`
+                                    : `${memberCount} nodes`}
+                                </p>
+                              </div>
+                              <button
+                                type="button"
+                                aria-label={`Remove overlay ${overlay.name}`}
+                                onClick={() => removeOverlay(overlay.id)}
+                                className={cn(
+                                  'flex h-6 w-6 shrink-0 items-center justify-center rounded-md',
+                                  'text-[var(--text-muted)] opacity-0 transition-opacity transition-colors',
+                                  'group-hover:opacity-100 group-focus-within:opacity-100 focus-visible:opacity-100',
+                                  'hover:bg-rose-500/15 hover:text-rose-400 cursor-pointer'
+                                )}
+                              >
+                                <Trash2 className="h-3 w-3" />
+                              </button>
+                            </li>
+                          );
+                        })}
+                      </ul>
+                    )}
+                  </div>
+                )}
+              </div>
+            </>
           )}
         </>
       )}

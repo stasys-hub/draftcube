@@ -1,4 +1,9 @@
-import type { ConnectorDirection, ConnectorStyle, DiagramDocument } from '../schema/diagram.js';
+import type {
+  ConnectorDirection,
+  ConnectorStyle,
+  DiagramDocument,
+  ZoneNetwork
+} from '../schema/diagram.js';
 
 /** Supported declarative infrastructure manifest formats (ADR-0011). */
 export type InfraFormat = 'compose' | 'quadlet' | 'kubernetes';
@@ -38,6 +43,7 @@ export interface InfraZone {
   id: string;
   label: string;
   color?: string;
+  network?: ZoneNetwork;
 }
 
 /** Normalized intermediate node before diagram layout. */

@@ -1,8 +1,8 @@
-import { FileText, Grid3x3, Hand, Layers, Moon, MousePointer2, Sun } from 'lucide-react';
+import { FileText, Grid3x3, Hand, Layers, Moon, MousePointer2, Network, Sun } from 'lucide-react';
 import { SectionLabel, SegmentedControl, Separator, Switch } from '@/components/ui/primitives';
 import { cn } from '@/lib/cn';
 import { useEditorStore } from '@/store/editorStore';
-import type { ThemeMode, WheelBehavior } from '@/types/editor';
+import type { ConnectorLabelMode, ThemeMode, WheelBehavior } from '@/types/editor';
 
 const THEME_OPTIONS = [
   { value: 'dark' as ThemeMode, label: 'Dark', icon: <Moon className="h-3.5 w-3.5" /> },
@@ -21,12 +21,28 @@ const WHEEL_BEHAVIOR_HINTS: Readonly<Record<WheelBehavior, string>> = {
   mouse: 'Scroll wheel zooms to cursor; Space+drag or middle-drag pans'
 };
 
+const CONNECTOR_LABEL_MODE_OPTIONS = [
+  { value: 'compact' as ConnectorLabelMode, label: 'Compact' },
+  { value: 'full' as ConnectorLabelMode, label: 'Full' },
+  { value: 'hover' as ConnectorLabelMode, label: 'Hover' }
+] as const;
+
+const CONNECTOR_LABEL_MODE_HINTS: Readonly<Record<ConnectorLabelMode, string>> = {
+  compact: 'Prefer speed tag on pills; full details on hover',
+  full: 'Show both description and speed on pills',
+  hover: 'Show connector pills only on hover or selection'
+};
+
 /**
  * Workspace appearance and canvas interaction preferences panel.
  */
 export const SettingsPanel = () => {
   const settings = useEditorStore((s) => s.settings);
   const updateSettings = useEditorStore((s) => s.updateSettings);
+  const showNetworkBadges = useEditorStore((s) => s.showNetworkBadges);
+  const setShowNetworkBadges = useEditorStore((s) => s.setShowNetworkBadges);
+  const connectorLabelMode = useEditorStore((s) => s.connectorLabelMode);
+  const setConnectorLabelMode = useEditorStore((s) => s.setConnectorLabelMode);
 
   return (
     <div className="flex flex-col gap-4">
@@ -95,6 +111,38 @@ export const SettingsPanel = () => {
           onCheckedChange={(showNodeDescriptions) => updateSettings({ showNodeDescriptions })}
           ariaLabel="Show Node Descriptions"
         />
+      </div>
+
+      {/* Optional network badges (zone VLAN/CIDR and node IP/sub-labels) */}
+      <div className="flex items-center justify-between gap-2">
+        <div className="flex items-center gap-2">
+          <Network className="h-4 w-4 text-[var(--text-secondary)]" />
+          <div>
+            <p className="text-xs font-medium text-[var(--text-primary)]">Show network badges</p>
+            <p className="text-[11px] text-[var(--text-muted)]">
+              Show zone VLAN/CIDR and node IP labels
+            </p>
+          </div>
+        </div>
+        <Switch
+          checked={showNetworkBadges}
+          onCheckedChange={setShowNetworkBadges}
+          ariaLabel="Show network badges"
+        />
+      </div>
+
+      {/* Connector label pill density */}
+      <div className="flex flex-col gap-1.5">
+        <SectionLabel>Connector labels</SectionLabel>
+        <SegmentedControl
+          ariaLabel="Connector labels"
+          options={CONNECTOR_LABEL_MODE_OPTIONS}
+          value={connectorLabelMode}
+          onValueChange={setConnectorLabelMode}
+        />
+        <p className="text-[11px] text-[var(--text-muted)]">
+          {CONNECTOR_LABEL_MODE_HINTS[connectorLabelMode]}
+        </p>
       </div>
 
       <Separator />

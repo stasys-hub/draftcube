@@ -9,7 +9,8 @@ import {
   type CanvasRect,
   formatSvgPoints,
   getIsoDiamondPoints,
-  normalizeMarqueeRect
+  normalizeMarqueeRect,
+  resolveDiagramColor
 } from './canvasMath';
 import { routeViewConnectors } from './connectorRouting';
 import { InlineLabelEditor } from './InlineLabelEditor';
@@ -46,9 +47,14 @@ export function IsometricCanvas() {
   const viewTransition = useEditorStore((s) => s.viewTransition);
   const selection = useEditorStore((s) => s.selection);
   const hoveredNodeId = useEditorStore((s) => s.hoveredNodeId);
+  const hoveredConnectorId = useEditorStore((s) => s.hoveredConnectorId);
   const viewport = useEditorStore((s) => s.viewport);
   const clipboard = useEditorStore((s) => s.clipboard);
   const settings = useEditorStore((s) => s.settings);
+  const showNetworkBadges = useEditorStore((s) => s.showNetworkBadges);
+  const hiddenConnectorCategories = useEditorStore((s) => s.hiddenConnectorCategories);
+  const showOverlays = useEditorStore((s) => s.showOverlays);
+  const connectorLabelMode = useEditorStore((s) => s.connectorLabelMode);
   const presentation = useEditorStore((s) => s.presentation);
   const drillIntoView = useEditorStore((s) => s.drillIntoView);
   const isPresenting = presentation.active;
@@ -187,9 +193,13 @@ export function IsometricCanvas() {
 
   const renderedConnectors = useMemo(() => {
     if (!activeView) return [];
-    if (!revealVisibility) return activeView.connectors;
-    return activeView.connectors.filter((conn) => revealVisibility.connectorIds.has(conn.id));
-  }, [activeView, revealVisibility]);
+    const base = revealVisibility
+      ? activeView.connectors.filter((conn) => revealVisibility.connectorIds.has(conn.id))
+      : activeView.connectors;
+    if (hiddenConnectorCategories.length === 0) return base;
+    const hiddenSet = new Set(hiddenConnectorCategories);
+    return base.filter((conn) => !conn.category || !hiddenSet.has(conn.category));
+  }, [activeView, hiddenConnectorCategories, revealVisibility]);
 
   const renderedTextBoxes = useMemo(() => {
     if (!activeView) return [];
@@ -365,6 +375,7 @@ export function IsometricCanvas() {
                 linkedViewNames={linkedViewNames}
                 onDrillIntoView={drillIntoView}
                 tileSize={DEFAULT_TILE_SIZE}
+                showNetworkBadges={showNetworkBadges}
               />
 
               {!isPresenting && zoneDraftPoints && (
@@ -435,6 +446,10 @@ export function IsometricCanvas() {
                 tileSize={DEFAULT_TILE_SIZE}
                 projectFlatIcons={settings.projectFlatIcons}
                 showNodeDescriptions={settings.showNodeDescriptions}
+                overlays={document.overlays}
+                colorMap={colorMap}
+                showNetworkBadges={showNetworkBadges}
+                showOverlays={showOverlays}
               />
 
               <ConnectorLabelLayer
@@ -447,6 +462,10 @@ export function IsometricCanvas() {
                 tileSize={DEFAULT_TILE_SIZE}
                 projectFlatIcons={settings.projectFlatIcons}
                 showNodeDescriptions={settings.showNodeDescriptions}
+                showNetworkBadges={showNetworkBadges}
+                hiddenConnectorCategories={hiddenConnectorCategories}
+                labelMode={connectorLabelMode}
+                hoveredConnectorId={isPresenting ? null : hoveredConnectorId}
               />
 
               {!isPresenting && (
@@ -533,6 +552,42 @@ export function IsometricCanvas() {
           onCopyPng={contextMenuState.handleCopyPng}
           onZoomToFit={handleFitCanvas}
         />
+      )}
+
+      {showOverlays && document.overlays.length > 0 && (
+        <aside
+          aria-label="Overlay networks legend"
+          data-testid="overlay-legend"
+          className={`pointer-events-auto fixed z-20 flex max-w-[320px] flex-wrap items-center gap-x-3 gap-y-1 rounded-xl border border-[var(--border-subtle)] bg-[var(--surface-elevated)]/92 px-2.5 py-1.5 shadow-sm backdrop-blur-md ${
+            isPresenting || settings.sidebarCollapsed
+              ? 'bottom-16 left-3 md:bottom-3'
+              : 'bottom-16 left-3 md:bottom-14 md:left-[280px] lg:left-[300px] 2xl:bottom-3'
+          }`}
+        >
+          {document.overlays.map((overlay) => {
+            const dotColor = resolveDiagramColor(overlay.color, colorMap, '#6366f1');
+            return (
+              <div
+                key={overlay.id}
+                data-overlay-legend-id={overlay.id}
+                className="flex items-center gap-1.5 text-[10px] font-medium text-[var(--text-primary)]"
+                title={overlay.cidr ? `${overlay.name} (${overlay.cidr})` : overlay.name}
+              >
+                <span
+                  aria-hidden="true"
+                  className="h-2 w-2 shrink-0 rounded-full"
+                  style={{ backgroundColor: dotColor }}
+                />
+                <span className="truncate">{overlay.name}</span>
+                {overlay.cidr && (
+                  <span className="font-mono text-[9.5px] text-[var(--text-muted)]">
+                    {overlay.cidr}
+                  </span>
+                )}
+              </div>
+            );
+          })}
+        </aside>
       )}
 
       {contextMenuState.toastMessage && (

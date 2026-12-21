@@ -1,9 +1,12 @@
 import type {
+  ConnectorCategory,
   ConnectorDirection,
   ConnectorStyle,
   Coords,
   CustomIcon,
-  DiagramDocument
+  DiagramDocument,
+  OverlayNetwork,
+  ZoneNetwork
 } from './schema/diagram.js';
 
 export type ValidationSeverity = 'error' | 'warning';
@@ -55,6 +58,12 @@ export type DiagramCommand =
       icon?: string;
       description?: string;
       tags?: string[];
+      /** Optional IPv4/IPv6 address or host shorthand (`null` clears). */
+      ip?: string | null;
+      /** Optional secondary monospace sub-label (`null` clears). */
+      subtitle?: string | null;
+      /** Optional overlay network IDs this node belongs to (`null` clears). */
+      overlays?: string[] | null;
       tile: Coords;
       labelHeight?: number;
       iconScale?: number;
@@ -76,6 +85,8 @@ export type DiagramCommand =
       label?: string;
       /** Target detail view ID for drill-down navigation (`null` clears an existing link). */
       linkedViewId?: string | null;
+      /** Optional network/subnet metadata (`undefined` preserves, `null` clears). */
+      network?: ZoneNetwork | null;
     }
   | {
       type: 'connectNodes';
@@ -91,6 +102,26 @@ export type DiagramCommand =
       description?: string;
       labelPosition?: number;
       animated?: boolean;
+      /** Optional link layer category (`undefined` preserves, `null` clears). */
+      category?: ConnectorCategory | null;
+      /** Optional link speed/trunk tag (`undefined` preserves, `null` clears). */
+      speed?: string | null;
+    }
+  | {
+      type: 'upsertOverlay';
+      overlay: OverlayNetwork;
+    }
+  | {
+      type: 'removeOverlay';
+      id: string;
+    }
+  | {
+      type: 'renumberZoneSubnet';
+      viewId?: string;
+      zoneId: string;
+      newCidr: string;
+      /** Also rewrite the zone gateway if it falls inside the previous CIDR (default `true`). */
+      updateGateway?: boolean;
     }
   | {
       type: 'upsertTextBox';

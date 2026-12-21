@@ -13,6 +13,7 @@ import {
   normalizeBounds,
   type ScreenPoint
 } from './geometry.js';
+import { formatZoneNetworkBadge } from './network.js';
 import { findPath, tileKey } from './pathfinder.js';
 import {
   type Connector,
@@ -22,7 +23,9 @@ import {
   type DiagramView,
   MAX_ICON_SCALE,
   MIN_ICON_SCALE,
-  type NodeItem
+  type NodeItem,
+  type OverlayNetwork,
+  type ZoneNetworkBadgeEdge
 } from './schema/diagram.js';
 
 interface ThemePalette {
@@ -589,6 +592,7 @@ export const exportDiagramToSvg = (
   const title = escapeXml(document.title);
 
   const colorMap = new Map<string, string>(document.colors.map((c) => [c.id, c.value]));
+  const overlayMap = new Map<string, OverlayNetwork>(document.overlays.map((o) => [o.id, o]));
   const itemMap = new Map<string, NodeItem>(document.items.map((item) => [item.id, item]));
   const customIconMap = new Map<string, CustomIcon>(
     document.customIcons.map((icon) => [icon.id, icon])
@@ -631,6 +635,9 @@ export const exportDiagramToSvg = (
 
     const zoneColor = resolveColor(zone.color, colorMap, palette.defaultZoneColor);
     const topVertex = corners[0];
+    const rightVertex = corners[1];
+    const bottomVertex = corners[2];
+    const leftVertex = corners[3];
     let labelSvg = '';
     if (zone.label && zone.label.trim().length > 0 && topVertex) {
       // Match live ZoneLayer isometric-aligned corner label rendering 1-to-1.
@@ -643,10 +650,79 @@ export const exportDiagramToSvg = (
         '</g>';
     }
 
+    let networkBadgeSvg = '';
+    const networkBadge = formatZoneNetworkBadge(zone.network);
+    if (networkBadge && topVertex && rightVertex && bottomVertex && leftVertex) {
+      // Keep positive determinant (0.86*0.43 - (-0.43)*0.86 > 0) on every edge so text stays upright.
+      const edge: ZoneNetworkBadgeEdge = zone.network?.badgeEdge ?? 'bottom-right';
+      let midX: number;
+      let midY: number;
+      let a: number;
+      let b: number;
+      let c: number;
+      let d: number;
+      let textY: number;
+      switch (edge) {
+        case 'bottom-left':
+          midX = (leftVertex.x + bottomVertex.x) / 2;
+          midY = (leftVertex.y + bottomVertex.y) / 2;
+          a = 0.86;
+          b = 0.43;
+          c = -0.86;
+          d = 0.43;
+          textY = -7;
+          break;
+        case 'top-left':
+          midX = (leftVertex.x + topVertex.x) / 2;
+          midY = (leftVertex.y + topVertex.y) / 2;
+          a = 0.86;
+          b = -0.43;
+          c = 0.86;
+          d = 0.43;
+          textY = 14;
+          break;
+        case 'top-right':
+          midX = (topVertex.x + rightVertex.x) / 2;
+          midY = (topVertex.y + rightVertex.y) / 2;
+          a = 0.86;
+          b = 0.43;
+          c = -0.86;
+          d = 0.43;
+          textY = 14;
+          break;
+        default:
+          midX = (bottomVertex.x + rightVertex.x) / 2;
+          midY = (bottomVertex.y + rightVertex.y) / 2;
+          a = 0.86;
+          b = -0.43;
+          c = 0.86;
+          d = 0.43;
+          textY = -7;
+          break;
+      }
+      const pillWidth = networkBadge.length * 6.6 + 14;
+      const pillHeight = 15;
+      const pillY = textY - 11;
+      const halfApproxLen = pillWidth / 2 + 1;
+      const topLocalY = pillY - 1;
+      const bottomLocalY = pillY + pillHeight + 1;
+      for (const lx of [-halfApproxLen, halfApproxLen]) {
+        for (const ly of [topLocalY, bottomLocalY]) {
+          includePoint(acc, midX + a * lx + c * ly, midY + b * lx + d * ly);
+        }
+      }
+      networkBadgeSvg =
+        `<g class="zone-network-badge" data-network-badge="${escapeXml(networkBadge)}" transform="matrix(${a}, ${b}, ${c}, ${d}, ${fmt(midX)}, ${fmt(midY)})">` +
+        `<rect x="${fmt(-pillWidth / 2)}" y="${fmt(pillY)}" width="${fmt(pillWidth)}" height="${pillHeight}" rx="4" fill="${escapeXml(palette.labelBg)}" fill-opacity="0.78" stroke="${escapeXml(zoneColor)}" stroke-opacity="0.35" stroke-width="0.9" />` +
+        `<text x="0" y="${textY}" text-anchor="middle" data-badge-edge="${edge}" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" font-weight="600" letter-spacing="0.02em" fill="${escapeXml(zoneColor)}">${escapeXml(networkBadge)}</text>` +
+        '</g>';
+    }
+
     zoneMarkup.push(
       `<g class="zone" data-zone-id="${escapeXml(zone.id)}">` +
         `<polygon points="${formatPoints(corners)}" fill="${escapeXml(zoneColor)}" fill-opacity="0.12" stroke="${escapeXml(zoneColor)}" stroke-width="1.75" stroke-linejoin="round" />` +
         labelSvg +
+        networkBadgeSvg +
         '</g>'
     );
   }
@@ -715,13 +791,15 @@ export const exportDiagramToSvg = (
     }
 
     const trimmedDesc = conn.description?.trim() ?? '';
-    if (trimmedDesc.length > 0) {
+    const trimmedSpeed = conn.speed?.trim() ?? '';
+    const labelText = [trimmedDesc, trimmedSpeed].filter(Boolean).join(' · ');
+    if (labelText.length > 0) {
       const endpointNodeIds = conn.anchors
         .map((anchor) => anchor.ref.item)
         .filter((id): id is string => typeof id === 'string');
       connectorLabelCandidates.push({
         id: conn.id,
-        text: trimmedDesc,
+        text: labelText,
         points: screenPts,
         ...(conn.labelPosition !== undefined ? { explicitPosition: conn.labelPosition } : {}),
         ...(endpointNodeIds.length > 0 ? { endpointNodeIds } : {}),
@@ -744,8 +822,10 @@ export const exportDiagramToSvg = (
     }
 
     const animatedAttr = isAnimated ? ' data-animated="true"' : '';
+    const categoryAttr = conn.category ? ` data-category="${escapeXml(conn.category)}"` : '';
+    const speedAttr = trimmedSpeed ? ` data-speed="${escapeXml(trimmedSpeed)}"` : '';
     connectorMarkup.push(
-      `<g class="connector" data-connector-id="${escapeXml(conn.id)}" data-style="${escapeXml(conn.style)}" data-direction="${escapeXml(conn.direction)}"${animatedAttr}>` +
+      `<g class="connector" data-connector-id="${escapeXml(conn.id)}" data-style="${escapeXml(conn.style)}" data-direction="${escapeXml(conn.direction)}"${animatedAttr}${categoryAttr}${speedAttr}>` +
         strokeSvg +
         arrowsSvg +
         '</g>'
@@ -888,15 +968,22 @@ export const exportDiagramToSvg = (
         `<text x="${fmt(c.x)}" y="${fmt(c.y - scaledExtrudeH + 3.5)}" text-anchor="middle" font-family="Roboto, system-ui, -apple-system, sans-serif" font-size="${fmt(Math.max(8, tileSize * 0.11 * iconScale))}" font-weight="700" fill="#ffffff">${escapeXml(glyph)}</text>`;
     }
 
+    const subLabelText = [item?.ip?.trim(), item?.subtitle?.trim()]
+      .filter((v): v is string => Boolean(v))
+      .join(' · ');
+    const subLabelHeight = subLabelText.length > 0 ? 14 : 0;
+
     const descLines = showNodeDescriptions ? formatNodeDescriptionLines(item?.description) : [];
     const descLineHeight = 11.5;
     const descHeight = descLines.length > 0 ? descLines.length * descLineHeight + 6 : 0;
+    const stackBelowPillHeight =
+      subLabelHeight + (subLabelHeight > 0 && descHeight > 0 ? 3 : 0) + descHeight;
     const labelAnchorHalfH = Math.max(baseHalfH * 0.85, activeHalfH);
     const labelLayout = computeNodeLabelLayout({
       centerY: c.y,
       activeHalfH: labelAnchorHalfH,
       labelHeight: viewNode.labelHeight,
-      descHeight
+      descHeight: stackBelowPillHeight
     });
     const { labelY, descTop, isElevated, stemBaseY, stemTopY } = labelLayout;
 
@@ -915,15 +1002,35 @@ export const exportDiagramToSvg = (
       includePoint(acc, c.x, stemTopY);
     }
 
+    let subLabelSvg = '';
+    if (subLabelText.length > 0) {
+      const subWidth = Math.max(40, Math.min(200, subLabelText.length * 5.8 + 12));
+      includePoint(acc, c.x - subWidth / 2, descTop);
+      includePoint(acc, c.x + subWidth / 2, descTop + subLabelHeight);
+      nodeObstacles.push({
+        x: c.x - subWidth / 2,
+        y: descTop,
+        width: subWidth,
+        height: subLabelHeight,
+        nodeId: viewNode.id
+      });
+      subLabelSvg =
+        `<g class="node-sublabel">` +
+        `<rect x="${fmt(c.x - subWidth / 2)}" y="${fmt(descTop)}" width="${fmt(subWidth)}" height="${fmt(subLabelHeight)}" rx="3.5" fill="${escapeXml(palette.labelBg)}" fill-opacity="0.88" stroke="${escapeXml(palette.labelBorder)}" stroke-opacity="0.7" stroke-width="0.75" />` +
+        `<text x="${fmt(c.x)}" y="${fmt(descTop + 10)}" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="9" font-weight="500" fill="${escapeXml(palette.textSecondary)}">${escapeXml(subLabelText)}</text>` +
+        '</g>';
+    }
+
     let descSvg = '';
     if (descLines.length > 0) {
+      const descBoxTop = subLabelHeight > 0 ? descTop + subLabelHeight + 3 : descTop;
       const maxDescChars = Math.max(...descLines.map((line) => line.length));
       const descWidth = Math.max(pillWidth, Math.min(184, maxDescChars * 5.6 + 14));
-      includePoint(acc, c.x - descWidth / 2, descTop);
-      includePoint(acc, c.x + descWidth / 2, descTop + descHeight);
+      includePoint(acc, c.x - descWidth / 2, descBoxTop);
+      includePoint(acc, c.x + descWidth / 2, descBoxTop + descHeight);
       nodeObstacles.push({
         x: c.x - descWidth / 2,
-        y: descTop,
+        y: descBoxTop,
         width: descWidth,
         height: descHeight,
         nodeId: viewNode.id
@@ -932,15 +1039,35 @@ export const exportDiagramToSvg = (
       const descTexts = descLines
         .map(
           (line, idx) =>
-            `<text x="${fmt(c.x)}" y="${fmt(descTop + 11.5 + idx * descLineHeight)}" text-anchor="middle" font-family="Roboto, system-ui, -apple-system, sans-serif" font-size="9.5" font-weight="400" fill="${escapeXml(palette.textSecondary)}">${escapeXml(line)}</text>`
+            `<text x="${fmt(c.x)}" y="${fmt(descBoxTop + 11.5 + idx * descLineHeight)}" text-anchor="middle" font-family="Roboto, system-ui, -apple-system, sans-serif" font-size="9.5" font-weight="400" fill="${escapeXml(palette.textSecondary)}">${escapeXml(line)}</text>`
         )
         .join('');
 
       descSvg =
         `<g class="node-description">` +
-        `<rect x="${fmt(c.x - descWidth / 2)}" y="${fmt(descTop)}" width="${fmt(descWidth)}" height="${fmt(descHeight)}" rx="4" fill="${escapeXml(palette.labelBg)}" fill-opacity="0.86" stroke="${escapeXml(palette.labelBorder)}" stroke-opacity="0.7" stroke-width="0.8" />` +
+        `<rect x="${fmt(c.x - descWidth / 2)}" y="${fmt(descBoxTop)}" width="${fmt(descWidth)}" height="${fmt(descHeight)}" rx="4" fill="${escapeXml(palette.labelBg)}" fill-opacity="0.86" stroke="${escapeXml(palette.labelBorder)}" stroke-opacity="0.7" stroke-width="0.8" />` +
         descTexts +
         '</g>';
+    }
+
+    const memberOverlays = (item?.overlays ?? [])
+      .map((overlayId) => overlayMap.get(overlayId))
+      .filter((overlay): overlay is OverlayNetwork => Boolean(overlay));
+    let overlayDotsSvg = '';
+    if (memberOverlays.length > 0) {
+      const dotRadius = 3.2;
+      const dotStep = 8;
+      const dots = memberOverlays
+        .map((overlay, idx) => {
+          const cx = c.x + pillWidth / 2 - 4 - idx * dotStep;
+          const cy = labelY - 11;
+          includePoint(acc, cx - dotRadius - 1, cy - dotRadius - 1);
+          includePoint(acc, cx + dotRadius + 1, cy + dotRadius + 1);
+          const dotColor = resolveColor(overlay.color, colorMap, '#6366f1');
+          return `<circle data-overlay-id="${escapeXml(overlay.id)}" cx="${fmt(cx)}" cy="${fmt(cy)}" r="${fmt(dotRadius)}" fill="${escapeXml(dotColor)}" stroke="${escapeXml(palette.labelBg)}" stroke-width="1.2" />`;
+        })
+        .join('');
+      overlayDotsSvg = `<g class="node-overlays">${dots}</g>`;
     }
 
     const stemSvg = isElevated
@@ -959,6 +1086,8 @@ export const exportDiagramToSvg = (
         stemSvg +
         `<rect x="${fmt(c.x - pillWidth / 2)}" y="${fmt(labelY - 11)}" width="${fmt(pillWidth)}" height="18" rx="5" fill="${escapeXml(palette.labelBg)}" fill-opacity="0.94" stroke="${escapeXml(palette.labelBorder)}" stroke-width="1" />` +
         `<text x="${fmt(c.x)}" y="${fmt(labelY + 2)}" text-anchor="middle" font-family="Roboto, system-ui, -apple-system, sans-serif" font-size="11" font-weight="600" fill="${escapeXml(palette.textPrimary)}">${escapeXml(label)}</text>` +
+        overlayDotsSvg +
+        subLabelSvg +
         descSvg +
         '</g>'
     );
@@ -981,8 +1110,8 @@ export const exportDiagramToSvg = (
     includePoint(acc, point.x + width / 2, point.y + height / 2 + 2);
     connectorLabelMarkup.push(
       `<g class="connector-label" data-connector-id="${escapeXml(resolved.id)}" data-label-position="${fmt(position)}">` +
-        `<rect x="${fmt(point.x - width / 2)}" y="${fmt(point.y - height / 2)}" width="${fmt(width)}" height="${fmt(height)}" rx="10" fill="${escapeXml(palette.labelBg)}" stroke="${escapeXml(meta.color)}" stroke-width="1" />` +
-        `<text x="${fmt(point.x)}" y="${fmt(point.y + 4)}" text-anchor="middle" font-family="system-ui, -apple-system, sans-serif" font-size="10.5" font-weight="500" fill="${escapeXml(palette.textPrimary)}">${escapeXml(meta.text)}</text>` +
+        `<rect x="${fmt(point.x - width / 2)}" y="${fmt(point.y - height / 2)}" width="${fmt(width)}" height="${fmt(height)}" rx="8.5" fill="${escapeXml(palette.labelBg)}" stroke="${escapeXml(meta.color)}" stroke-width="1" />` +
+        `<text x="${fmt(point.x)}" y="${fmt(point.y + 3.5)}" text-anchor="middle" font-family="system-ui, -apple-system, sans-serif" font-size="10" font-weight="500" fill="${escapeXml(palette.textPrimary)}">${escapeXml(meta.text)}</text>` +
         '</g>'
     );
   }
@@ -1006,6 +1135,44 @@ export const exportDiagramToSvg = (
         `<text x="${fmt(center.x)}" y="${fmt(center.y + fontSize * 0.35)}" text-anchor="middle" font-family="system-ui, -apple-system, sans-serif" font-size="${fmt(fontSize)}" font-weight="600" fill="${escapeXml(palette.textPrimary)}">${escapeXml(tb.content)}</text>` +
         '</g>'
     );
+  }
+
+  // 5. Compact overlay legend when overlays exist
+  let overlayLegendSvg = '';
+  if (document.overlays.length > 0) {
+    const legendX = acc.hasPoints ? acc.minX : 24;
+    const legendY = acc.hasPoints ? acc.maxY + 18 : 24;
+    const legendPadX = 10;
+    const legendItemGap = 14;
+    const legendHeight = 24;
+    let cursorX = legendX + legendPadX;
+    const entryMarkup: string[] = [];
+
+    for (const overlay of document.overlays) {
+      const dotColor = resolveColor(overlay.color, colorMap, '#6366f1');
+      const labelText = overlay.cidr?.trim()
+        ? `${overlay.name} (${overlay.cidr.trim()})`
+        : overlay.name;
+      const dotX = cursorX + 4;
+      const centerY = legendY + legendHeight / 2;
+      entryMarkup.push(
+        `<g data-overlay-legend-id="${escapeXml(overlay.id)}">` +
+          `<circle cx="${fmt(dotX)}" cy="${fmt(centerY)}" r="3.5" fill="${escapeXml(dotColor)}" />` +
+          `<text x="${fmt(dotX + 8)}" y="${fmt(centerY + 3.5)}" font-family="Roboto, system-ui, -apple-system, sans-serif" font-size="10" font-weight="500" fill="${escapeXml(palette.textPrimary)}">${escapeXml(labelText)}</text>` +
+          '</g>'
+      );
+      cursorX += 12 + labelText.length * 6 + legendItemGap;
+    }
+
+    const legendWidth = Math.max(80, cursorX - legendItemGap + legendPadX - legendX);
+    includePoint(acc, legendX, legendY);
+    includePoint(acc, legendX + legendWidth, legendY + legendHeight);
+
+    overlayLegendSvg =
+      `<g class="overlay-legend">` +
+      `<rect x="${fmt(legendX)}" y="${fmt(legendY)}" width="${fmt(legendWidth)}" height="${fmt(legendHeight)}" rx="6" fill="${escapeXml(palette.labelBg)}" fill-opacity="0.92" stroke="${escapeXml(palette.labelBorder)}" stroke-width="1" />` +
+      entryMarkup.join('') +
+      '</g>';
   }
 
   const vx = acc.hasPoints ? acc.minX - padding : 0;
@@ -1036,6 +1203,7 @@ export const exportDiagramToSvg = (
     `<g class="nodes">${nodeMarkup.join('')}</g>` +
     `<g class="connector-labels">${connectorLabelMarkup.join('')}</g>` +
     `<g class="text-boxes">${textBoxMarkup.join('')}</g>` +
+    overlayLegendSvg +
     '</svg>'
   );
 };

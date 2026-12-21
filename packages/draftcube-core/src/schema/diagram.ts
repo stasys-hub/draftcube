@@ -48,7 +48,25 @@ export const nodeItemSchema = z.object({
   name: z.string().min(1),
   icon: z.string().min(1).default('core:server'),
   description: z.string().optional(),
-  tags: z.array(z.string()).optional()
+  tags: z.array(z.string()).optional(),
+  ip: z.string().min(1).max(64).optional(),
+  subtitle: z.string().min(1).max(80).optional(),
+  overlays: z.array(z.string().min(1)).optional()
+});
+
+export const zoneNetworkBadgeEdgeSchema = z.enum([
+  'bottom-right',
+  'bottom-left',
+  'top-left',
+  'top-right'
+]);
+
+export const zoneNetworkSchema = z.object({
+  cidr: z.string().min(1).max(64).optional(),
+  vlanId: z.number().int().min(1).max(4094).optional(),
+  gateway: z.string().min(1).max(64).optional(),
+  note: z.string().max(120).optional(),
+  badgeEdge: zoneNetworkBadgeEdgeSchema.optional()
 });
 
 export const viewNodeSchema = z.object({
@@ -65,7 +83,8 @@ export const zoneSchema = z.object({
   to: coordsSchema,
   color: z.string().min(1).optional(),
   label: z.string().optional(),
-  linkedViewId: z.string().min(1).optional()
+  linkedViewId: z.string().min(1).optional(),
+  network: zoneNetworkSchema.optional()
 });
 
 export const connectorAnchorRefSchema = z
@@ -85,6 +104,21 @@ export const connectorAnchorSchema = z.object({
 
 export const connectorStyleSchema = z.enum(['SOLID', 'DASHED', 'DOTTED']);
 export const connectorDirectionSchema = z.enum(['FORWARD', 'BACKWARD', 'BIDIRECTIONAL', 'NONE']);
+export const connectorCategorySchema = z.enum([
+  'network',
+  'tunnel',
+  'wireless',
+  'power',
+  'storage',
+  'mgmt'
+]);
+
+export const overlayNetworkSchema = z.object({
+  id: safeIdSchema,
+  name: z.string().min(1).max(64),
+  color: z.string().min(1).optional(),
+  cidr: z.string().min(1).max(64).optional()
+});
 
 export const connectorSchema = z.object({
   id: z.string().min(1),
@@ -95,7 +129,9 @@ export const connectorSchema = z.object({
   direction: connectorDirectionSchema.default('FORWARD'),
   description: z.string().optional(),
   labelPosition: z.number().min(0).max(1).optional(),
-  animated: z.boolean().optional()
+  animated: z.boolean().optional(),
+  category: connectorCategorySchema.optional(),
+  speed: z.string().min(1).max(32).optional()
 });
 
 export const textBoxSchema = z.object({
@@ -124,6 +160,7 @@ export const diagramDocumentSchema = z.object({
   description: z.string().optional(),
   colors: z.array(colorSchema).default([]),
   customIcons: z.array(customIconSchema).default([]),
+  overlays: z.array(overlayNetworkSchema).default([]),
   items: z.array(nodeItemSchema).default([]),
   views: z.array(viewSchema).min(1)
 });
@@ -132,13 +169,17 @@ export type Coords = z.infer<typeof coordsSchema>;
 export type Size = z.infer<typeof sizeSchema>;
 export type DiagramColor = z.infer<typeof colorSchema>;
 export type CustomIcon = z.infer<typeof customIconSchema>;
+export type OverlayNetwork = z.infer<typeof overlayNetworkSchema>;
 export type NodeItem = z.infer<typeof nodeItemSchema>;
 export type ViewNode = z.infer<typeof viewNodeSchema>;
+export type ZoneNetworkBadgeEdge = z.infer<typeof zoneNetworkBadgeEdgeSchema>;
+export type ZoneNetwork = z.infer<typeof zoneNetworkSchema>;
 export type Zone = z.infer<typeof zoneSchema>;
 export type ConnectorAnchorRef = z.infer<typeof connectorAnchorRefSchema>;
 export type ConnectorAnchor = z.infer<typeof connectorAnchorSchema>;
 export type ConnectorStyle = z.infer<typeof connectorStyleSchema>;
 export type ConnectorDirection = z.infer<typeof connectorDirectionSchema>;
+export type ConnectorCategory = z.infer<typeof connectorCategorySchema>;
 export type Connector = z.infer<typeof connectorSchema>;
 export type TextBox = z.infer<typeof textBoxSchema>;
 export type DiagramView = z.infer<typeof viewSchema>;
@@ -178,6 +219,7 @@ export const createEmptyDiagram = (title: string, id?: string): DiagramDocument 
     title,
     colors: [...DEFAULT_COLORS],
     customIcons: [],
+    overlays: [],
     items: [],
     views: [
       {

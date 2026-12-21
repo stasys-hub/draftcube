@@ -2,6 +2,7 @@ import { applyCommands } from './commands.js';
 import type { DiagramCommand } from './contracts.js';
 import {
   type Connector,
+  type ConnectorCategory,
   type ConnectorDirection,
   type ConnectorStyle,
   type Coords,
@@ -10,9 +11,11 @@ import {
   type DiagramView,
   diagramDocumentSchema,
   type NodeItem,
+  type OverlayNetwork,
   type TextBox,
   type ViewNode,
-  type Zone
+  type Zone,
+  type ZoneNetwork
 } from './schema/diagram.js';
 
 /** Metadata describing a built-in starter architecture template. */
@@ -39,6 +42,9 @@ interface TemplateNodeSpec {
   icon: string;
   description: string;
   tags?: string[];
+  ip?: string;
+  subtitle?: string;
+  overlays?: string[];
   tile: Coords;
 }
 
@@ -48,6 +54,7 @@ interface TemplateZoneSpec {
   color: string;
   from: Coords;
   to: Coords;
+  network?: ZoneNetwork;
 }
 
 interface TemplateConnectorSpec {
@@ -59,6 +66,8 @@ interface TemplateConnectorSpec {
   direction?: ConnectorDirection;
   color?: string;
   animated?: boolean;
+  category?: ConnectorCategory;
+  speed?: string;
   waypoints?: Coords[];
 }
 
@@ -67,6 +76,7 @@ interface TemplateBlueprint {
   name: string;
   category: string;
   description: string;
+  overlays?: readonly OverlayNetwork[];
   nodes: readonly TemplateNodeSpec[];
   zones: readonly TemplateZoneSpec[];
   connectors: readonly TemplateConnectorSpec[];
@@ -845,6 +855,295 @@ const TEMPLATE_BLUEPRINTS: readonly TemplateBlueprint[] = [
         color: 'indigo'
       }
     ]
+  },
+  {
+    id: 'homelab-network',
+    name: 'Homelab Network & VLANs',
+    category: 'Infrastructure',
+    description:
+      'Segmented homelab network showcasing VLAN zones with varied badge edges, static IP addressing, Tailscale & WireGuard mesh overlays, and categorized link layers.',
+    overlays: [
+      { id: 'tailscale', name: 'Tailscale', color: '#8b5cf6', cidr: '100.64.0.0/10' },
+      { id: 'wireguard', name: 'WireGuard', color: '#10b981', cidr: '10.99.0.0/24' }
+    ],
+    zones: [
+      {
+        id: 'zone-core-mgmt',
+        label: 'Core & Mgmt',
+        color: 'slate',
+        from: { x: 0, y: 0 },
+        to: { x: 7, y: 7 },
+        network: {
+          vlanId: 10,
+          cidr: '10.10.10.0/24',
+          gateway: '10.10.10.1',
+          note: 'Router, switching & IPMI management plane',
+          badgeEdge: 'top-left'
+        }
+      },
+      {
+        id: 'zone-servers',
+        label: 'Servers & Lab',
+        color: 'blue',
+        from: { x: 11, y: 0 },
+        to: { x: 19, y: 7 },
+        network: {
+          vlanId: 20,
+          cidr: '10.10.20.0/24',
+          gateway: '10.10.20.1',
+          note: 'Hypervisors, NAS & self-hosted services',
+          badgeEdge: 'bottom-right'
+        }
+      },
+      {
+        id: 'zone-iot-dmz',
+        label: 'IoT & DMZ',
+        color: 'amber',
+        from: { x: 3, y: 11 },
+        to: { x: 15, y: 16 },
+        network: {
+          vlanId: 30,
+          cidr: '10.10.30.0/24',
+          gateway: '10.10.30.1',
+          note: 'Isolated wireless, cameras & home automation',
+          badgeEdge: 'bottom-left'
+        }
+      }
+    ],
+    nodes: [
+      {
+        id: 'router',
+        name: 'OPNsense Firewall',
+        icon: 'core:firewall',
+        description: 'Inter-VLAN routing, firewall & WireGuard',
+        tags: ['network', 'security'],
+        ip: '10.10.10.1',
+        overlays: ['tailscale', 'wireguard'],
+        tile: { x: 2, y: 2 }
+      },
+      {
+        id: 'core-switch',
+        name: 'Core Switch',
+        icon: 'core:network',
+        description: 'Managed L3 PoE+ & SFP+ aggregation switch',
+        tags: ['network', 'switching'],
+        ip: '10.10.10.2',
+        tile: { x: 5, y: 2 }
+      },
+      {
+        id: 'ups',
+        name: 'Rack UPS',
+        icon: 'core:cube',
+        description: 'Battery backup with NUT shutdown server',
+        tags: ['power', 'infra'],
+        ip: '10.10.10.5',
+        subtitle: '1500VA',
+        tile: { x: 2, y: 5 }
+      },
+      {
+        id: 'ipmi-mgmt',
+        name: 'Mgmt Console',
+        icon: 'core:monitoring',
+        description: 'Out-of-band BMC, IPMI & PiKVM host',
+        tags: ['mgmt', 'observability'],
+        ip: '10.10.10.10',
+        subtitle: 'IPMI / PiKVM',
+        overlays: ['tailscale'],
+        tile: { x: 5, y: 5 }
+      },
+      {
+        id: 'proxmox',
+        name: 'Proxmox Host',
+        icon: 'core:server',
+        description: 'KVM hypervisor running lab VMs & LXC',
+        tags: ['compute', 'virtualization'],
+        ip: '10.10.20.10',
+        overlays: ['tailscale', 'wireguard'],
+        tile: { x: 13, y: 2 }
+      },
+      {
+        id: 'truenas',
+        name: 'TrueNAS Storage',
+        icon: 'core:storage',
+        description: 'ZFS RAIDZ2 array serving NFS & SMB',
+        tags: ['storage', 'nas'],
+        ip: '10.10.20.20',
+        overlays: ['tailscale'],
+        tile: { x: 17, y: 2 }
+      },
+      {
+        id: 'app-host',
+        name: 'App Host',
+        icon: 'core:container',
+        description: 'Self-hosted Docker services & reverse proxy',
+        tags: ['compute', 'docker'],
+        ip: '10.10.20.30',
+        subtitle: 'Docker / Caddy',
+        overlays: ['tailscale'],
+        tile: { x: 13, y: 5 }
+      },
+      {
+        id: 'postgres-lab',
+        name: 'Lab Database',
+        icon: 'core:database',
+        description: 'Shared PostgreSQL instance for lab apps',
+        tags: ['data', 'sql'],
+        ip: '10.10.20.40',
+        subtitle: 'PostgreSQL 16',
+        tile: { x: 17, y: 5 }
+      },
+      {
+        id: 'dmz-proxy',
+        name: 'DMZ Edge Proxy',
+        icon: 'core:load-balancer',
+        description: 'Ingress tunnel endpoint for external access',
+        tags: ['dmz', 'security'],
+        ip: '10.10.30.20',
+        subtitle: 'WireGuard Edge',
+        overlays: ['wireguard'],
+        tile: { x: 5, y: 13 }
+      },
+      {
+        id: 'wifi-ap',
+        name: 'Wi-Fi 6E AP',
+        icon: 'core:gateway',
+        description: 'Ceiling AP broadcasting isolated IoT SSID',
+        tags: ['wireless', 'network'],
+        ip: '10.10.30.2',
+        subtitle: 'UniFi U6-Ent',
+        tile: { x: 9, y: 13 }
+      },
+      {
+        id: 'home-assistant',
+        name: 'Home Assistant',
+        icon: 'core:worker',
+        description: 'Local smart-home automation & Zigbee bridge',
+        tags: ['iot', 'automation'],
+        ip: '10.10.30.10',
+        overlays: ['tailscale'],
+        tile: { x: 13, y: 13 }
+      }
+    ],
+    connectors: [
+      {
+        id: 'conn-router-switch',
+        sourceItemId: 'router',
+        targetItemId: 'core-switch',
+        description: 'Trunk',
+        category: 'network',
+        speed: '10G SFP+',
+        color: 'blue'
+      },
+      {
+        id: 'conn-switch-proxmox',
+        sourceItemId: 'core-switch',
+        targetItemId: 'proxmox',
+        description: 'LACP',
+        category: 'network',
+        speed: '2×2.5G',
+        color: 'blue',
+        animated: true
+      },
+      {
+        id: 'conn-switch-truenas',
+        sourceItemId: 'core-switch',
+        targetItemId: 'truenas',
+        category: 'network',
+        speed: '10G SFP+',
+        color: 'blue'
+      },
+      {
+        id: 'conn-proxmox-truenas',
+        sourceItemId: 'proxmox',
+        targetItemId: 'truenas',
+        category: 'storage',
+        speed: '10G NFS',
+        direction: 'BIDIRECTIONAL',
+        color: 'emerald'
+      },
+      {
+        id: 'conn-proxmox-app',
+        sourceItemId: 'proxmox',
+        targetItemId: 'app-host',
+        description: 'vmbr0',
+        category: 'network',
+        speed: '10G VirtIO',
+        color: 'blue'
+      },
+      {
+        id: 'conn-app-db',
+        sourceItemId: 'app-host',
+        targetItemId: 'postgres-lab',
+        description: 'SQL',
+        category: 'storage',
+        speed: '2.5G',
+        color: 'emerald'
+      },
+      {
+        id: 'conn-router-dmz',
+        sourceItemId: 'router',
+        targetItemId: 'dmz-proxy',
+        category: 'tunnel',
+        speed: 'WireGuard',
+        style: 'DASHED',
+        color: 'indigo',
+        animated: true
+      },
+      {
+        id: 'conn-ipmi-proxmox',
+        sourceItemId: 'ipmi-mgmt',
+        targetItemId: 'proxmox',
+        category: 'mgmt',
+        speed: 'IPMI',
+        style: 'DASHED',
+        color: 'slate'
+      },
+      {
+        id: 'conn-ipmi-truenas',
+        sourceItemId: 'ipmi-mgmt',
+        targetItemId: 'truenas',
+        category: 'mgmt',
+        speed: 'IPMI',
+        style: 'DASHED',
+        color: 'slate'
+      },
+      {
+        id: 'conn-ups-switch',
+        sourceItemId: 'ups',
+        targetItemId: 'core-switch',
+        category: 'power',
+        speed: 'UPS',
+        style: 'DOTTED',
+        color: 'amber'
+      },
+      {
+        id: 'conn-ups-proxmox',
+        sourceItemId: 'ups',
+        targetItemId: 'proxmox',
+        category: 'power',
+        speed: 'UPS',
+        style: 'DOTTED',
+        color: 'amber'
+      },
+      {
+        id: 'conn-switch-wifi',
+        sourceItemId: 'core-switch',
+        targetItemId: 'wifi-ap',
+        description: 'PoE+',
+        category: 'network',
+        speed: '2.5G',
+        color: 'blue'
+      },
+      {
+        id: 'conn-wifi-ha',
+        sourceItemId: 'wifi-ap',
+        targetItemId: 'home-assistant',
+        category: 'wireless',
+        speed: 'Wi-Fi 6E',
+        style: 'DOTTED',
+        color: 'blue'
+      }
+    ]
   }
 ];
 
@@ -895,6 +1194,12 @@ export const createDiagramFromTemplate = (
       title: resolvedTitle,
       description: blueprint.description
     },
+    ...(blueprint.overlays ?? []).map(
+      (overlay): DiagramCommand => ({
+        type: 'upsertOverlay',
+        overlay: structuredClone(overlay)
+      })
+    ),
     ...blueprint.zones.map(
       (zone): DiagramCommand => ({
         type: 'upsertZone',
@@ -902,7 +1207,8 @@ export const createDiagramFromTemplate = (
         label: zone.label,
         color: zone.color,
         from: zone.from,
-        to: zone.to
+        to: zone.to,
+        ...(zone.network !== undefined ? { network: structuredClone(zone.network) } : {})
       })
     ),
     ...blueprint.nodes.map(
@@ -913,6 +1219,9 @@ export const createDiagramFromTemplate = (
         icon: node.icon,
         description: node.description,
         ...(node.tags ? { tags: node.tags } : {}),
+        ...(node.ip !== undefined ? { ip: node.ip } : {}),
+        ...(node.subtitle !== undefined ? { subtitle: node.subtitle } : {}),
+        ...(node.overlays !== undefined ? { overlays: [...node.overlays] } : {}),
         tile: node.tile
       })
     ),
@@ -927,6 +1236,8 @@ export const createDiagramFromTemplate = (
         ...(conn.direction !== undefined ? { direction: conn.direction } : {}),
         ...(conn.color !== undefined ? { color: conn.color } : {}),
         ...(conn.animated !== undefined ? { animated: conn.animated } : {}),
+        ...(conn.category !== undefined ? { category: conn.category } : {}),
+        ...(conn.speed !== undefined ? { speed: conn.speed } : {}),
         ...(conn.waypoints !== undefined ? { waypoints: conn.waypoints } : {})
       })
     )
@@ -1094,8 +1405,17 @@ export const applyTemplateToView = (
     };
   });
 
+  const existingOverlayIds = new Set<string>(document.overlays.map((o) => o.id));
+  const mergedOverlays: OverlayNetwork[] = [
+    ...structuredClone(document.overlays),
+    ...templateDoc.overlays
+      .filter((overlay) => !existingOverlayIds.has(overlay.id))
+      .map((overlay) => structuredClone(overlay))
+  ];
+
   const nextDoc: DiagramDocument = {
     ...structuredClone(document),
+    overlays: mergedOverlays,
     items: [...structuredClone(retainedItems), ...remappedItems],
     views: nextViews
   };

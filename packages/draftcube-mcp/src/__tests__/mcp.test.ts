@@ -43,10 +43,10 @@ describe('Draftcube MCP Server end-to-end', () => {
     await fs.rm(tempDir, { recursive: true, force: true });
   });
 
-  it('registers all 19 expected tools, 4 resources, and 2 prompts', async () => {
+  it('registers all 20 expected tools, 4 resources, and 2 prompts', async () => {
     const { tools } = await client.listTools();
     const toolNames = tools.map((tool) => tool.name).sort();
-    expect(toolNames).toHaveLength(19);
+    expect(toolNames).toHaveLength(20);
     expect(toolNames).toEqual([
       'apply_template',
       'auto_layout',
@@ -59,6 +59,7 @@ describe('Draftcube MCP Server end-to-end', () => {
       'import_infrastructure',
       'list_diagrams',
       'list_templates',
+      'manage_overlay',
       'manage_view',
       'remove_elements',
       'search_icons',
@@ -1051,5 +1052,280 @@ spec:
     );
     expect(validation.valid).toBe(true);
     expect(validation.errorCount).toBe(0);
+  });
+
+  it('supports network zones, node IP/subtitle/overlays, connector category/speed, and manage_overlay (ADR-0015)', async () => {
+    await client.callTool({
+      name: 'create_diagram',
+      arguments: { id: 'homelab-net', title: 'Homelab Network' }
+    });
+
+    // Upsert overlay networks via manage_overlay
+    const createdOverlay = parseToolJson<{
+      overlays: Array<{ id: string; name: string; color?: string; cidr?: string }>;
+    }>(
+      await client.callTool({
+        name: 'manage_overlay',
+        arguments: {
+          diagramId: 'homelab-net',
+          action: 'upsert',
+          id: 'tailscale',
+          name: 'Tailscale',
+          color: '#6366f1',
+          cidr: '100.64.0.0/10'
+        }
+      })
+    );
+    expect(createdOverlay.overlays).toEqual([
+      { id: 'tailscale', name: 'Tailscale', color: '#6366f1', cidr: '100.64.0.0/10' }
+    ]);
+
+    // Missing name on upsert fails loudly
+    const invalidOverlay = await client.callTool({
+      name: 'manage_overlay',
+      arguments: {
+        diagramId: 'homelab-net',
+        action: 'upsert',
+        id: 'wireguard'
+      }
+    });
+    expect(invalidOverlay.isError).toBe(true);
+
+    // Zone with network metadata
+    await client.callTool({
+      name: 'upsert_zone',
+      arguments: {
+        diagramId: 'homelab-net',
+        id: 'vlan-servers',
+        from: { x: 0, y: 0 },
+        to: { x: 6, y: 4 },
+        color: 'blue',
+        label: 'Servers',
+        network: {
+          vlanId: 20,
+          cidr: '10.10.20.0/24',
+          gateway: '10.10.20.1',
+          note: 'No outbound SMTP'
+        }
+      }
+    });
+
+    // Nodes with ip, subtitle, and overlays
+    await client.callTool({
+      name: 'upsert_node',
+      arguments: {
+        diagramId: 'homelab-net',
+        id: 'router',
+        name: 'Core Router',
+        icon: 'core:gateway',
+        tile: { x: 1, y: 2 },
+        ip: '10.10.20.1',
+        subtitle: 'OPNsense',
+        overlays: ['tailscale']
+      }
+    });
+
+    await client.callTool({
+      name: 'upsert_node',
+      arguments: {
+        diagramId: 'homelab-net',
+        id: 'nas',
+        name: 'Storage NAS',
+        icon: 'core:storage',
+        tile: { x: 4, y: 2 },
+        ip: '10.10.20.20',
+        subtitle: 'TrueNAS',
+        overlays: ['tailscale']
+      }
+    });
+
+    // Connector with category and speed
+    await client.callTool({
+      name: 'connect_nodes',
+      arguments: {
+        diagramId: 'homelab-net',
+        id: 'link-uplink',
+        sourceItemId: 'router',
+        targetItemId: 'nas',
+        category: 'storage',
+        speed: '10G SFP+',
+        description: 'NFS / iSCSI'
+      }
+    });
+
+    const validation = parseToolJson<{ valid: boolean; errorCount: number; warningCount: number }>(
+      await client.callTool({
+        name: 'validate_diagram',
+        arguments: { diagramId: 'homelab-net' }
+      })
+    );
+    expect(validation).toMatchObject({ valid: true, errorCount: 0, warningCount: 0 });
+
+    // Verify stored fields
+    const afterSet = parseToolJson<{
+      document: {
+        overlays: Array<{ id: string }>;
+        items: Array<{ id: string; ip?: string; subtitle?: string; overlays?: string[] }>;
+        views: Array<{
+          zones: Array<{
+            id: string;
+            network?: { vlanId?: number; cidr?: string; gateway?: string; note?: string };
+          }>;
+          connectors: Array<{ id: string; category?: string; speed?: string }>;
+        }>;
+      };
+    }>(await client.callTool({ name: 'get_diagram', arguments: { id: 'homelab-net' } }));
+
+    expect(afterSet.document.views[0]?.zones[0]?.network).toEqual({
+      vlanId: 20,
+      cidr: '10.10.20.0/24',
+      gateway: '10.10.20.1',
+      note: 'No outbound SMTP'
+    });
+    expect(afterSet.document.items.find((i) => i.id === 'nas')).toMatchObject({
+      ip: '10.10.20.20',
+      subtitle: 'TrueNAS',
+      overlays: ['tailscale']
+    });
+    expect(afterSet.document.views[0]?.connectors[0]).toMatchObject({
+      id: 'link-uplink',
+      category: 'storage',
+      speed: '10G SFP+'
+    });
+
+    // Clear zone network metadata with null, clear connector category/speed with null,
+    // and clear node ip/subtitle with null
+    await client.callTool({
+      name: 'upsert_zone',
+      arguments: {
+        diagramId: 'homelab-net',
+        id: 'vlan-servers',
+        from: { x: 0, y: 0 },
+        to: { x: 6, y: 4 },
+        network: null
+      }
+    });
+    await client.callTool({
+      name: 'upsert_node',
+      arguments: {
+        diagramId: 'homelab-net',
+        id: 'router',
+        name: 'Core Router',
+        ip: null,
+        subtitle: null
+      }
+    });
+    await client.callTool({
+      name: 'connect_nodes',
+      arguments: {
+        diagramId: 'homelab-net',
+        id: 'link-uplink',
+        sourceItemId: 'router',
+        targetItemId: 'nas',
+        category: null,
+        speed: null
+      }
+    });
+
+    // Remove overlay and confirm node reference cleanup
+    const afterOverlayRemove = parseToolJson<{ overlays: Array<{ id: string }> }>(
+      await client.callTool({
+        name: 'manage_overlay',
+        arguments: {
+          diagramId: 'homelab-net',
+          action: 'remove',
+          id: 'tailscale'
+        }
+      })
+    );
+    expect(afterOverlayRemove.overlays).toEqual([]);
+
+    const afterClear = parseToolJson<{
+      document: {
+        items: Array<{ id: string; ip?: string; subtitle?: string; overlays?: string[] }>;
+        views: Array<{
+          zones: Array<{ id: string; network?: unknown }>;
+          connectors: Array<{ id: string; category?: string; speed?: string }>;
+        }>;
+      };
+    }>(await client.callTool({ name: 'get_diagram', arguments: { id: 'homelab-net' } }));
+
+    expect(afterClear.document.views[0]?.zones[0]?.network).toBeUndefined();
+    const routerAfter = afterClear.document.items.find((i) => i.id === 'router');
+    expect(routerAfter?.ip).toBeUndefined();
+    expect(routerAfter?.subtitle).toBeUndefined();
+    expect(routerAfter?.overlays).toBeUndefined();
+    const nasAfter = afterClear.document.items.find((i) => i.id === 'nas');
+    expect(nasAfter?.overlays).toBeUndefined();
+    const connAfter = afterClear.document.views[0]?.connectors[0];
+    expect(connAfter?.category).toBeUndefined();
+    expect(connAfter?.speed).toBeUndefined();
+
+    // batch_commands supports overlay + network zone + renumberZoneSubnet atomically
+    await client.callTool({
+      name: 'batch_commands',
+      arguments: {
+        diagramId: 'homelab-net',
+        commands: [
+          {
+            type: 'upsertOverlay',
+            overlay: { id: 'wg-mesh', name: 'WireGuard', color: '#10b981' }
+          },
+          {
+            type: 'upsertZone',
+            id: 'vlan-servers',
+            from: { x: 0, y: 0 },
+            to: { x: 6, y: 4 },
+            network: { cidr: '10.10.20.0/24', vlanId: 20, gateway: '10.10.20.1' }
+          },
+          {
+            type: 'renumberZoneSubnet',
+            zoneId: 'vlan-servers',
+            newCidr: '10.20.30.0/24'
+          },
+          {
+            type: 'upsertNode',
+            id: 'nas',
+            name: 'Storage NAS',
+            tile: { x: 4, y: 2 },
+            overlays: ['wg-mesh']
+          },
+          {
+            type: 'connectNodes',
+            id: 'link-uplink',
+            sourceItemId: 'router',
+            targetItemId: 'nas',
+            category: 'tunnel',
+            speed: '2.5G'
+          }
+        ]
+      }
+    });
+
+    const afterBatch = parseToolJson<{
+      document: {
+        overlays: Array<{ id: string }>;
+        items: Array<{ id: string; ip?: string; overlays?: string[] }>;
+        views: Array<{
+          zones: Array<{ network?: { cidr?: string; gateway?: string } }>;
+          connectors: Array<{ category?: string; speed?: string }>;
+        }>;
+      };
+    }>(await client.callTool({ name: 'get_diagram', arguments: { id: 'homelab-net' } }));
+
+    expect(afterBatch.document.overlays.map((o) => o.id)).toEqual(['wg-mesh']);
+    expect(afterBatch.document.views[0]?.zones[0]?.network).toEqual({
+      cidr: '10.20.30.0/24',
+      vlanId: 20,
+      gateway: '10.20.30.1'
+    });
+    expect(afterBatch.document.items.find((i) => i.id === 'nas')).toMatchObject({
+      ip: '10.20.30.20',
+      overlays: ['wg-mesh']
+    });
+    expect(afterBatch.document.views[0]?.connectors[0]).toMatchObject({
+      category: 'tunnel',
+      speed: '2.5G'
+    });
   });
 });

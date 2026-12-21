@@ -1,5 +1,6 @@
 import {
   type Connector,
+  type ConnectorCategory,
   type ConnectorDirection,
   type ConnectorStyle,
   type Coords,
@@ -7,21 +8,42 @@ import {
   type DiagramCommand,
   type DiagramView,
   getViewDepth,
+  isIpv4InCidr,
+  isTileInsideZone,
+  isValidCidr,
+  isValidIpAddress,
   MAX_ICON_SCALE,
   MIN_ICON_SCALE,
   type NodeItem,
+  nextZoneNetworkBadgeEdge,
+  parseIpv4Cidr,
   resolveEffectiveIconScale,
   type TextBox,
   type ViewNode,
-  type Zone
+  ZONE_NETWORK_BADGE_EDGES,
+  type Zone,
+  type ZoneNetwork,
+  type ZoneNetworkBadgeEdge
 } from '@draftcube/core';
 import DOMPurify from 'dompurify';
-import { Copy, Eye, Pencil, Plus, Trash2, X, ZoomIn } from 'lucide-react';
+import {
+  Copy,
+  Eye,
+  Network,
+  Pencil,
+  Plus,
+  RefreshCw,
+  RotateCw,
+  Trash2,
+  X,
+  ZoomIn
+} from 'lucide-react';
 import type React from 'react';
 import { useEffect, useMemo, useState } from 'react';
 import { buildConnectNodesCommand, extractConnectorRoute } from '@/components/canvas/canvasMath';
 import { Badge, Button, FLOATING_SURFACE_CLASS, Input, Switch } from '@/components/ui/primitives';
 import { cn } from '@/lib/cn';
+import { CONNECTOR_CATEGORIES, getConnectorCategoryMeta } from '@/lib/networkLayers';
 import { getAllCatalogIcons } from '@/services/iconPacks';
 import { useEditorStore } from '@/store/editorStore';
 import type { SelectionState } from '@/types/editor';
@@ -286,6 +308,8 @@ interface NodeInspectorProps {
 
 const NodeInspector = ({ viewId, nodeItem, viewNode }: NodeInspectorProps) => {
   const customIcons = useEditorStore((s) => s.document.customIcons);
+  const overlays = useEditorStore((s) => s.document.overlays);
+  const colors = useEditorStore((s) => s.document.colors);
   const executeCommand = useEditorStore((s) => s.executeCommand);
   const executeCommands = useEditorStore((s) => s.executeCommands);
   const beginTransaction = useEditorStore((s) => s.beginTransaction);
@@ -297,6 +321,8 @@ const NodeInspector = ({ viewId, nodeItem, viewNode }: NodeInspectorProps) => {
 
   const [nameDraft, setNameDraft] = useState(nodeItem.name);
   const [descDraft, setDescDraft] = useState(nodeItem.description ?? '');
+  const [ipDraft, setIpDraft] = useState(nodeItem.ip ?? '');
+  const [subtitleDraft, setSubtitleDraft] = useState(nodeItem.subtitle ?? '');
   const [previewMarkdown, setPreviewMarkdown] = useState(false);
   const [tileXDraft, setTileXDraft] = useState(String(viewNode.tile.x));
   const [tileYDraft, setTileYDraft] = useState(String(viewNode.tile.y));
@@ -304,7 +330,9 @@ const NodeInspector = ({ viewId, nodeItem, viewNode }: NodeInspectorProps) => {
   useEffect(() => {
     setNameDraft(nodeItem.name);
     setDescDraft(nodeItem.description ?? '');
-  }, [nodeItem.name, nodeItem.description]);
+    setIpDraft(nodeItem.ip ?? '');
+    setSubtitleDraft(nodeItem.subtitle ?? '');
+  }, [nodeItem.name, nodeItem.description, nodeItem.ip, nodeItem.subtitle]);
 
   useEffect(() => {
     setTileXDraft(String(viewNode.tile.x));
@@ -312,6 +340,7 @@ const NodeInspector = ({ viewId, nodeItem, viewNode }: NodeInspectorProps) => {
   }, [viewNode.tile.x, viewNode.tile.y]);
 
   const catalogIcons = useMemo(() => getAllCatalogIcons(customIcons), [customIcons]);
+  const colorMap = useMemo(() => new Map(colors.map((c) => [c.id, c.value])), [colors]);
   const activeIconEntry = catalogIcons.find((entry) => entry.id === nodeItem.icon);
   const activeCustomIcon = customIcons.find((icon) => icon.id === nodeItem.icon);
 
@@ -319,6 +348,9 @@ const NodeInspector = ({ viewId, nodeItem, viewNode }: NodeInspectorProps) => {
     name?: string;
     icon?: string;
     description?: string;
+    ip?: string | null;
+    subtitle?: string | null;
+    overlays?: string[] | null;
     labelHeight?: number;
     iconScale?: number | null;
   }) => {
@@ -334,6 +366,9 @@ const NodeInspector = ({ viewId, nodeItem, viewNode }: NodeInspectorProps) => {
         : patch.iconScale !== undefined
           ? patch.iconScale
           : viewNode.iconScale;
+    const nextIp = patch.ip !== undefined ? patch.ip : undefined;
+    const nextSubtitle = patch.subtitle !== undefined ? patch.subtitle : undefined;
+    const nextOverlays = patch.overlays !== undefined ? patch.overlays : undefined;
     executeCommand({
       type: 'upsertNode',
       viewId,
@@ -342,6 +377,9 @@ const NodeInspector = ({ viewId, nodeItem, viewNode }: NodeInspectorProps) => {
       icon: patch.icon ?? nodeItem.icon,
       description: patch.description ?? descDraft,
       ...(nodeItem.tags ? { tags: nodeItem.tags } : {}),
+      ...(nextIp !== undefined ? { ip: nextIp } : {}),
+      ...(nextSubtitle !== undefined ? { subtitle: nextSubtitle } : {}),
+      ...(nextOverlays !== undefined ? { overlays: nextOverlays } : {}),
       tile: viewNode.tile,
       ...(nextLabelHeight !== undefined && nextLabelHeight > 0
         ? { labelHeight: nextLabelHeight }
@@ -351,6 +389,32 @@ const NodeInspector = ({ viewId, nodeItem, viewNode }: NodeInspectorProps) => {
         : {})
     });
   };
+
+  const commitIp = () => {
+    const trimmed = ipDraft.trim();
+    const current = nodeItem.ip ?? '';
+    if (trimmed === current) return;
+    commitNodeFields({ ip: trimmed.length > 0 ? trimmed : null });
+  };
+
+  const commitSubtitle = () => {
+    const trimmed = subtitleDraft.trim();
+    const current = nodeItem.subtitle ?? '';
+    if (trimmed === current) return;
+    commitNodeFields({ subtitle: trimmed.length > 0 ? trimmed : null });
+  };
+
+  const toggleNodeOverlay = (overlayId: string) => {
+    const current = nodeItem.overlays ?? [];
+    const exists = current.includes(overlayId);
+    const next = exists ? current.filter((id) => id !== overlayId) : [...current, overlayId];
+    commitNodeFields({ overlays: next.length > 0 ? next : null });
+  };
+
+  const isIpInvalid =
+    ipDraft.trim().length > 0 &&
+    !/^\.(?:25[0-5]|2[0-4]\d|1?\d?\d)$/.test(ipDraft.trim()) &&
+    !isValidIpAddress(ipDraft.trim());
 
   const effectiveIconScale = resolveEffectiveIconScale(activeCustomIcon?.scale, viewNode.iconScale);
   const effectiveIconScalePct = Math.round(effectiveIconScale * 100);
@@ -757,6 +821,89 @@ const NodeInspector = ({ viewId, nodeItem, viewNode }: NodeInspectorProps) => {
         </div>
       </div>
 
+      <div className="grid grid-cols-2 gap-2">
+        <div className="flex flex-col gap-1">
+          <label
+            htmlFor="inspector-node-ip"
+            className="text-[11px] font-medium text-[var(--text-muted)]"
+          >
+            IP Address
+          </label>
+          <Input
+            id="inspector-node-ip"
+            value={ipDraft}
+            onChange={(event) => setIpDraft(event.target.value)}
+            onBlur={commitIp}
+            onKeyDown={(event) => {
+              if (event.key === 'Enter') {
+                event.preventDefault();
+                commitIp();
+              }
+            }}
+            placeholder="10.10.20.15"
+            className={cn('font-mono', isIpInvalid && 'border-amber-500 focus:border-amber-500')}
+          />
+        </div>
+        <div className="flex flex-col gap-1">
+          <label
+            htmlFor="inspector-node-subtitle"
+            className="text-[11px] font-medium text-[var(--text-muted)]"
+          >
+            Sub-label
+          </label>
+          <Input
+            id="inspector-node-subtitle"
+            value={subtitleDraft}
+            onChange={(event) => setSubtitleDraft(event.target.value)}
+            onBlur={commitSubtitle}
+            onKeyDown={(event) => {
+              if (event.key === 'Enter') {
+                event.preventDefault();
+                commitSubtitle();
+              }
+            }}
+            placeholder="eth0 / role"
+            className="font-mono"
+          />
+        </div>
+      </div>
+
+      {overlays.length > 0 && (
+        <div className="flex flex-col gap-1.5" data-testid="inspector-node-overlays">
+          <span className="text-[11px] font-medium text-[var(--text-muted)]">Overlays</span>
+          <div className="flex flex-wrap gap-1.5">
+            {overlays.map((overlay) => {
+              const active = Boolean(nodeItem.overlays?.includes(overlay.id));
+              const dotColor =
+                (overlay.color ? colorMap.get(overlay.color) : undefined) ??
+                overlay.color ??
+                '#6366f1';
+              return (
+                <button
+                  key={overlay.id}
+                  type="button"
+                  aria-pressed={active}
+                  onClick={() => toggleNodeOverlay(overlay.id)}
+                  className={cn(
+                    'inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[10.5px] font-medium transition-colors cursor-pointer',
+                    active
+                      ? 'border-[var(--accent)] bg-[var(--accent-soft)] text-[var(--text-primary)]'
+                      : 'border-[var(--border-subtle)] bg-[var(--surface-subtle)] text-[var(--text-secondary)] hover:bg-[var(--surface-hover)] hover:text-[var(--text-primary)]'
+                  )}
+                >
+                  <span
+                    aria-hidden="true"
+                    className="h-2 w-2 rounded-full"
+                    style={{ backgroundColor: dotColor }}
+                  />
+                  <span>{overlay.name}</span>
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      )}
+
       <LinkedViewSection
         activeViewId={viewId}
         linkedViewId={viewNode.linkedViewId}
@@ -770,6 +917,23 @@ const NodeInspector = ({ viewId, nodeItem, viewNode }: NodeInspectorProps) => {
   );
 };
 
+const BADGE_EDGE_LABELS: Record<ZoneNetworkBadgeEdge, string> = {
+  'bottom-right': 'Bottom-Right',
+  'bottom-left': 'Bottom-Left',
+  'top-left': 'Top-Left',
+  'top-right': 'Top-Right'
+};
+
+const BADGE_DIAMOND_EDGES: Record<
+  ZoneNetworkBadgeEdge,
+  { x1: number; y1: number; x2: number; y2: number }
+> = {
+  'top-left': { x1: 10, y1: 26, x2: 44, y2: 9 },
+  'top-right': { x1: 44, y1: 9, x2: 78, y2: 26 },
+  'bottom-right': { x1: 44, y1: 43, x2: 78, y2: 26 },
+  'bottom-left': { x1: 10, y1: 26, x2: 44, y2: 43 }
+};
+
 interface ZoneInspectorProps {
   viewId: string;
   zone: Zone;
@@ -778,16 +942,32 @@ interface ZoneInspectorProps {
 
 const ZoneInspector = ({ viewId, zone, colors }: ZoneInspectorProps) => {
   const executeCommand = useEditorStore((s) => s.executeCommand);
+  const renumberZoneSubnet = useEditorStore((s) => s.renumberZoneSubnet);
+  const document = useEditorStore((s) => s.document);
   const linkZoneToView = useEditorStore((s) => s.linkZoneToView);
   const createLinkedViewForZone = useEditorStore((s) => s.createLinkedViewForZone);
   const drillIntoView = useEditorStore((s) => s.drillIntoView);
+
   const [labelDraft, setLabelDraft] = useState(zone.label ?? '');
+  const [vlanDraft, setVlanDraft] = useState(
+    zone.network?.vlanId !== undefined ? String(zone.network.vlanId) : ''
+  );
+  const [cidrDraft, setCidrDraft] = useState(zone.network?.cidr ?? '');
+  const [gatewayDraft, setGatewayDraft] = useState(zone.network?.gateway ?? '');
+  const [noteDraft, setNoteDraft] = useState(zone.network?.note ?? '');
 
   useEffect(() => {
     setLabelDraft(zone.label ?? '');
   }, [zone.label]);
 
-  const commitZone = (patch: { label?: string; color?: string }) => {
+  useEffect(() => {
+    setVlanDraft(zone.network?.vlanId !== undefined ? String(zone.network.vlanId) : '');
+    setCidrDraft(zone.network?.cidr ?? '');
+    setGatewayDraft(zone.network?.gateway ?? '');
+    setNoteDraft(zone.network?.note ?? '');
+  }, [zone.network?.vlanId, zone.network?.cidr, zone.network?.gateway, zone.network?.note]);
+
+  const commitZone = (patch: { label?: string; color?: string; network?: ZoneNetwork | null }) => {
     executeCommand({
       type: 'upsertZone',
       viewId,
@@ -797,9 +977,73 @@ const ZoneInspector = ({ viewId, zone, colors }: ZoneInspectorProps) => {
       label: patch.label ?? labelDraft,
       ...(patch.color !== undefined || zone.color !== undefined
         ? { color: patch.color ?? zone.color }
-        : {})
+        : {}),
+      ...(patch.network !== undefined ? { network: patch.network } : {})
     });
   };
+
+  const commitNetworkPatch = (overrides?: Partial<Record<keyof ZoneNetwork, string>>) => {
+    const rawVlan = (overrides?.vlanId ?? vlanDraft).trim();
+    const rawCidr = (overrides?.cidr ?? cidrDraft).trim();
+    const rawGateway = (overrides?.gateway ?? gatewayDraft).trim();
+    const rawNote = (overrides?.note ?? noteDraft).trim();
+    const nextBadgeEdge = (overrides?.badgeEdge ?? zone.network?.badgeEdge) as
+      | ZoneNetworkBadgeEdge
+      | undefined;
+
+    const parsedVlan = rawVlan.length > 0 ? Number.parseInt(rawVlan, 10) : undefined;
+    const validVlan =
+      parsedVlan !== undefined &&
+      Number.isInteger(parsedVlan) &&
+      parsedVlan >= 1 &&
+      parsedVlan <= 4094
+        ? parsedVlan
+        : undefined;
+
+    const nextNetwork: ZoneNetwork = {
+      ...(validVlan !== undefined ? { vlanId: validVlan } : {}),
+      ...(rawCidr.length > 0 ? { cidr: rawCidr } : {}),
+      ...(rawGateway.length > 0 ? { gateway: rawGateway } : {}),
+      ...(rawNote.length > 0 ? { note: rawNote } : {}),
+      ...(nextBadgeEdge ? { badgeEdge: nextBadgeEdge } : {})
+    };
+    commitZone({ network: nextNetwork });
+  };
+
+  const currentBadgeEdge: ZoneNetworkBadgeEdge = zone.network?.badgeEdge ?? 'bottom-right';
+  const orderedDiamondEdges = [
+    ...ZONE_NETWORK_BADGE_EDGES.filter((edge) => edge !== currentBadgeEdge),
+    currentBadgeEdge
+  ];
+
+  const isNetworkEnabled = Boolean(zone.network);
+  const trimmedCidrDraft = cidrDraft.trim();
+  const isCidrInvalid = trimmedCidrDraft.length > 0 && !isValidCidr(trimmedCidrDraft);
+  const isGatewayInvalid = gatewayDraft.trim().length > 0 && !isValidIpAddress(gatewayDraft.trim());
+
+  const previousCidr = zone.network?.cidr?.trim() ?? '';
+  const memberRenumberCount = useMemo(() => {
+    if (!previousCidr || !parseIpv4Cidr(previousCidr)) return 0;
+    const activeView = document.views.find((v) => v.id === viewId) ?? document.views[0];
+    if (!activeView) return 0;
+    const itemMap = new Map(document.items.map((item) => [item.id, item]));
+    let count = 0;
+    for (const viewNode of activeView.items) {
+      if (!isTileInsideZone(viewNode.tile, zone)) continue;
+      const ip = itemMap.get(viewNode.id)?.ip?.trim();
+      if (ip && isIpv4InCidr(ip, previousCidr)) {
+        count += 1;
+      }
+    }
+    return count;
+  }, [document.items, document.views, previousCidr, viewId, zone]);
+
+  const canRenumber =
+    isNetworkEnabled &&
+    memberRenumberCount > 0 &&
+    Boolean(parseIpv4Cidr(previousCidr)) &&
+    Boolean(parseIpv4Cidr(trimmedCidrDraft)) &&
+    parseIpv4Cidr(previousCidr)?.raw !== parseIpv4Cidr(trimmedCidrDraft)?.raw;
 
   const widthTiles = Math.abs(zone.to.x - zone.from.x) + 1;
   const heightTiles = Math.abs(zone.to.y - zone.from.y) + 1;
@@ -833,6 +1077,239 @@ const ZoneInspector = ({ viewId, zone, colors }: ZoneInspectorProps) => {
         selectedColor={zone.color}
         onSelect={(colorId) => commitZone({ color: colorId })}
       />
+
+      <div className="flex flex-col gap-2 rounded-xl border border-[var(--border-subtle)] bg-[var(--surface-subtle)]/65 p-2.5">
+        <div className="flex items-center justify-between gap-2">
+          <div className="flex items-center gap-1.5">
+            <Network className="h-3.5 w-3.5 text-[var(--accent)]" />
+            <span className="text-[11px] font-medium text-[var(--text-primary)]">
+              Network / Subnet
+            </span>
+          </div>
+          <Switch
+            checked={isNetworkEnabled}
+            onCheckedChange={(enabled) => commitZone({ network: enabled ? {} : null })}
+            ariaLabel="Network / Subnet"
+          />
+        </div>
+
+        {isNetworkEnabled && (
+          <div className="flex flex-col gap-2 pt-1">
+            <div className="grid grid-cols-3 gap-2">
+              <div className="flex flex-col gap-1">
+                <label
+                  htmlFor="inspector-zone-vlan"
+                  className="text-[10.5px] font-medium text-[var(--text-muted)]"
+                >
+                  VLAN ID
+                </label>
+                <Input
+                  id="inspector-zone-vlan"
+                  type="number"
+                  min={1}
+                  max={4094}
+                  value={vlanDraft}
+                  onChange={(event) => setVlanDraft(event.target.value)}
+                  onBlur={() => commitNetworkPatch()}
+                  onKeyDown={(event) => {
+                    if (event.key === 'Enter') {
+                      event.preventDefault();
+                      commitNetworkPatch();
+                    }
+                  }}
+                  placeholder="20"
+                  className="font-mono"
+                />
+              </div>
+              <div className="col-span-2 flex flex-col gap-1">
+                <label
+                  htmlFor="inspector-zone-cidr"
+                  className="text-[10.5px] font-medium text-[var(--text-muted)]"
+                >
+                  CIDR
+                </label>
+                <Input
+                  id="inspector-zone-cidr"
+                  value={cidrDraft}
+                  onChange={(event) => setCidrDraft(event.target.value)}
+                  onBlur={() => commitNetworkPatch()}
+                  onKeyDown={(event) => {
+                    if (event.key === 'Enter') {
+                      event.preventDefault();
+                      commitNetworkPatch();
+                    }
+                  }}
+                  placeholder="10.10.20.0/24"
+                  className={cn(
+                    'font-mono',
+                    isCidrInvalid && 'border-rose-500 focus:border-rose-500'
+                  )}
+                />
+              </div>
+            </div>
+
+            {canRenumber && (
+              <Button
+                size="sm"
+                variant="secondary"
+                data-testid="renumber-zone-ips-btn"
+                onMouseDown={(event) => event.preventDefault()}
+                onClick={() => renumberZoneSubnet(zone.id, trimmedCidrDraft)}
+                className="w-full"
+              >
+                <RefreshCw className="h-3.5 w-3.5" />
+                <span>{`Renumber member IPs (${memberRenumberCount})`}</span>
+              </Button>
+            )}
+
+            <div className="flex flex-col gap-1">
+              <label
+                htmlFor="inspector-zone-gateway"
+                className="text-[10.5px] font-medium text-[var(--text-muted)]"
+              >
+                Gateway
+              </label>
+              <Input
+                id="inspector-zone-gateway"
+                value={gatewayDraft}
+                onChange={(event) => setGatewayDraft(event.target.value)}
+                onBlur={() => commitNetworkPatch()}
+                onKeyDown={(event) => {
+                  if (event.key === 'Enter') {
+                    event.preventDefault();
+                    commitNetworkPatch();
+                  }
+                }}
+                placeholder="10.10.20.1"
+                className={cn(
+                  'font-mono',
+                  isGatewayInvalid && 'border-amber-500 focus:border-amber-500'
+                )}
+              />
+            </div>
+
+            <div className="flex flex-col gap-1">
+              <label
+                htmlFor="inspector-zone-note"
+                className="text-[10.5px] font-medium text-[var(--text-muted)]"
+              >
+                Policy / Note
+              </label>
+              <Input
+                id="inspector-zone-note"
+                value={noteDraft}
+                onChange={(event) => setNoteDraft(event.target.value)}
+                onBlur={() => commitNetworkPatch()}
+                onKeyDown={(event) => {
+                  if (event.key === 'Enter') {
+                    event.preventDefault();
+                    commitNetworkPatch();
+                  }
+                }}
+                placeholder="e.g. Isolated IoT VLAN"
+              />
+            </div>
+
+            <div className="flex flex-col gap-1 pt-0.5">
+              <span className="text-[10.5px] font-medium text-[var(--text-muted)]">
+                Badge Position
+              </span>
+              <div className="flex items-center gap-2.5 rounded-lg border border-[var(--border-subtle)] bg-[var(--surface-elevated)] px-2.5 py-1.5">
+                <button
+                  type="button"
+                  aria-label="Cycle network badge edge"
+                  title="Cycle badge edge clockwise"
+                  onClick={() =>
+                    commitNetworkPatch({
+                      badgeEdge: nextZoneNetworkBadgeEdge(currentBadgeEdge)
+                    })
+                  }
+                  className={cn(
+                    'flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-[var(--border-subtle)]',
+                    'bg-[var(--surface-subtle)] text-[var(--text-primary)] transition-all cursor-pointer',
+                    'hover:border-[var(--accent)] hover:bg-[var(--accent-soft)] hover:text-[var(--accent)]',
+                    'active:scale-95 active:rotate-45',
+                    'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)]'
+                  )}
+                >
+                  <RotateCw className="h-3.5 w-3.5" />
+                </button>
+
+                {/* biome-ignore lint/a11y/useSemanticElements: SVG container groups interactive edge segments; fieldset is invalid for inline SVG. */}
+                <svg
+                  viewBox="0 0 88 52"
+                  className="h-[46px] w-[78px] shrink-0 overflow-visible"
+                  role="group"
+                  aria-label="Network badge edge selector"
+                >
+                  <polygon
+                    points="44,9 78,26 44,43 10,26"
+                    fill="var(--accent)"
+                    fillOpacity={0.08}
+                    stroke="none"
+                  />
+                  {orderedDiamondEdges.map((edge) => {
+                    const seg = BADGE_DIAMOND_EDGES[edge];
+                    const isActive = edge === currentBadgeEdge;
+                    const midX = (seg.x1 + seg.x2) / 2;
+                    const midY = (seg.y1 + seg.y2) / 2;
+                    const edgeLabel = BADGE_EDGE_LABELS[edge];
+                    return (
+                      // biome-ignore lint/a11y/useSemanticElements: SVG edge segments cannot use HTML button elements.
+                      <g
+                        key={edge}
+                        role="button"
+                        tabIndex={0}
+                        aria-label={`${edgeLabel} badge edge`}
+                        aria-pressed={isActive}
+                        data-badge-edge-option={edge}
+                        className="cursor-pointer focus:outline-none"
+                        onClick={() => commitNetworkPatch({ badgeEdge: edge })}
+                        onKeyDown={(event) => {
+                          if (event.key === 'Enter' || event.key === ' ') {
+                            event.preventDefault();
+                            commitNetworkPatch({ badgeEdge: edge });
+                          }
+                        }}
+                      >
+                        <title>{edgeLabel}</title>
+                        <line
+                          x1={seg.x1}
+                          y1={seg.y1}
+                          x2={seg.x2}
+                          y2={seg.y2}
+                          stroke="transparent"
+                          strokeWidth={11}
+                          strokeLinecap="round"
+                        />
+                        <line
+                          x1={seg.x1}
+                          y1={seg.y1}
+                          x2={seg.x2}
+                          y2={seg.y2}
+                          stroke={isActive ? 'var(--accent)' : 'var(--border-subtle)'}
+                          strokeWidth={isActive ? 3 : 1.75}
+                          strokeLinecap="round"
+                        />
+                        {isActive && (
+                          <circle cx={midX} cy={midY} r={3.2} fill="var(--accent)" stroke="none" />
+                        )}
+                      </g>
+                    );
+                  })}
+                </svg>
+
+                <span
+                  data-testid="zone-badge-edge-label"
+                  className="min-w-0 flex-1 text-right font-mono text-[10.5px] font-medium text-[var(--text-secondary)]"
+                >
+                  {BADGE_EDGE_LABELS[currentBadgeEdge]}
+                </span>
+              </div>
+            </div>
+          </div>
+        )}
+      </div>
 
       <div className="rounded-xl border border-[var(--border-subtle)] bg-[var(--surface-subtle)] p-2.5 text-[11px] text-[var(--text-secondary)]">
         <div className="flex justify-between">
@@ -881,10 +1358,12 @@ const ConnectorInspector = ({ viewId, connector, colors }: ConnectorInspectorPro
   const beginTransaction = useEditorStore((s) => s.beginTransaction);
   const commitTransaction = useEditorStore((s) => s.commitTransaction);
   const [descDraft, setDescDraft] = useState(connector.description ?? '');
+  const [speedDraft, setSpeedDraft] = useState(connector.speed ?? '');
 
   useEffect(() => {
     setDescDraft(connector.description ?? '');
-  }, [connector.description]);
+    setSpeedDraft(connector.speed ?? '');
+  }, [connector.description, connector.speed]);
 
   const route = extractConnectorRoute(connector);
   const waypoints = route?.waypoints ?? [];
@@ -899,6 +1378,8 @@ const ConnectorInspector = ({ viewId, connector, colors }: ConnectorInspectorPro
     color?: string;
     waypoints?: Coords[];
     animated?: boolean;
+    category?: ConnectorCategory | null;
+    speed?: string | null;
   }) => {
     if (!route) return;
     const nextDescription =
@@ -915,6 +1396,9 @@ const ConnectorInspector = ({ viewId, connector, colors }: ConnectorInspectorPro
           : connector.labelPosition;
     const nextAnimated = patch.animated !== undefined ? patch.animated : connector.animated;
     const { labelPosition: _prevPos, animated: _prevAnimated, ...connectorBase } = connector;
+    const overrides: { category?: ConnectorCategory | null; speed?: string | null } = {};
+    if (patch.category !== undefined) overrides.category = patch.category;
+    if (patch.speed !== undefined) overrides.speed = patch.speed;
     executeCommand(
       buildConnectNodesCommand(
         viewId,
@@ -933,9 +1417,35 @@ const ConnectorInspector = ({ viewId, connector, colors }: ConnectorInspectorPro
         },
         route.sourceItemId,
         route.targetItemId,
-        patch.waypoints ?? route.waypoints
+        patch.waypoints ?? route.waypoints,
+        overrides
       )
     );
+  };
+
+  const handleCategoryChange = (rawValue: string) => {
+    if (!rawValue) {
+      commitConnector({ category: null });
+      return;
+    }
+    const nextCategory = rawValue as ConnectorCategory;
+    const preset = getConnectorCategoryMeta(nextCategory);
+    if (preset) {
+      commitConnector({
+        category: nextCategory,
+        style: preset.style,
+        color: preset.color
+      });
+    } else {
+      commitConnector({ category: nextCategory });
+    }
+  };
+
+  const commitSpeed = () => {
+    const trimmed = speedDraft.trim();
+    const current = connector.speed ?? '';
+    if (trimmed === current) return;
+    commitConnector({ speed: trimmed.length > 0 ? trimmed : null });
   };
 
   return (
@@ -961,6 +1471,58 @@ const ConnectorInspector = ({ viewId, connector, colors }: ConnectorInspectorPro
           }}
           placeholder="e.g. HTTPS / gRPC"
         />
+      </div>
+
+      <div className="grid grid-cols-2 gap-2">
+        <div className="flex flex-col gap-1">
+          <label
+            htmlFor="inspector-conn-category"
+            className="text-[11px] font-medium text-[var(--text-muted)]"
+          >
+            Link Category
+          </label>
+          <select
+            id="inspector-conn-category"
+            value={connector.category ?? ''}
+            disabled={!canEditEndpoints}
+            onChange={(event) => handleCategoryChange(event.target.value)}
+            className={cn(
+              'h-8 w-full rounded-lg border border-[var(--border-subtle)] bg-[var(--surface-subtle)] px-2 text-xs',
+              'text-[var(--text-primary)] focus:border-[var(--accent)] focus:outline-none disabled:cursor-not-allowed disabled:opacity-50'
+            )}
+          >
+            <option value="">None</option>
+            {CONNECTOR_CATEGORIES.map((category) => (
+              <option key={category.id} value={category.id}>
+                {category.label}
+              </option>
+            ))}
+          </select>
+        </div>
+
+        <div className="flex flex-col gap-1">
+          <label
+            htmlFor="inspector-conn-speed"
+            className="text-[11px] font-medium text-[var(--text-muted)]"
+          >
+            Speed / Tag
+          </label>
+          <Input
+            id="inspector-conn-speed"
+            value={speedDraft}
+            disabled={!canEditEndpoints}
+            onChange={(event) => setSpeedDraft(event.target.value)}
+            onBlur={commitSpeed}
+            onKeyDown={(event) => {
+              if (event.key === 'Enter') {
+                event.preventDefault();
+                commitSpeed();
+              }
+            }}
+            placeholder="10G / Trunk +3"
+            className="font-mono"
+          />
+        </div>
       </div>
 
       <div className="flex flex-col gap-1.5">

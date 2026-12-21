@@ -1,4 +1,5 @@
 import { parseDocument } from 'yaml';
+import type { ZoneNetwork } from '../schema/diagram.js';
 import {
   applyDefaultTierZones,
   assertImportSizeWithinLimit,
@@ -33,6 +34,31 @@ const formatComposePort = (entry: unknown): string | null => {
     if (target) return `${target}${protocol}`;
   }
   return null;
+};
+
+const extractNetworkIpam = (rawNetwork: unknown): ZoneNetwork | undefined => {
+  if (!isRecord(rawNetwork) || !isRecord(rawNetwork.ipam)) return undefined;
+  const configs = rawNetwork.ipam.config;
+  if (!Array.isArray(configs)) return undefined;
+
+  for (const entry of configs) {
+    if (!isRecord(entry)) continue;
+    const subnet =
+      typeof entry.subnet === 'string' && entry.subnet.trim().length > 0
+        ? entry.subnet.trim().slice(0, 64)
+        : undefined;
+    const gateway =
+      typeof entry.gateway === 'string' && entry.gateway.trim().length > 0
+        ? entry.gateway.trim().slice(0, 64)
+        : undefined;
+    if (subnet || gateway) {
+      return {
+        ...(subnet ? { cidr: subnet } : {}),
+        ...(gateway ? { gateway } : {})
+      };
+    }
+  }
+  return undefined;
 };
 
 const extractServiceNetworks = (rawNetworks: unknown): string[] => {
@@ -168,11 +194,16 @@ export const parseComposeSpec = (
   const edges: InfraEdge[] = [];
 
   if (isRecord(root.networks)) {
-    for (const netName of Object.keys(root.networks)) {
+    for (const [netName, rawNet] of Object.entries(root.networks)) {
       const trimmed = netName.trim();
       if (!trimmed || zoneIds.has(trimmed)) continue;
       zoneIds.add(trimmed);
-      zones.push({ id: trimmed, label: trimmed });
+      const network = extractNetworkIpam(rawNet);
+      zones.push({
+        id: trimmed,
+        label: trimmed,
+        ...(network ? { network } : {})
+      });
     }
   }
 

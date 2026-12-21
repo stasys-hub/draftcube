@@ -23,7 +23,7 @@ Follow this sequence whenever creating or modifying a diagram:
 
 3. **Author elements atomically**
    - Prefer `batch_commands` when creating or updating multiple zones, nodes, connectors, and text boxes together. All commands execute atomically in a single revision and broadcast live to open browser editor sessions over WebSocket.
-   - For incremental edits, use `upsert_zone`, `upsert_node` (with explicit `tile`, semantic `zoneId`, or `relativeTo: { nodeId, direction, gap }`, plus optional `iconScale`), `connect_nodes` (supports optional `waypoints`, `labelPosition`, and `animated: true` for data-flow highlights), and `upsert_textbox`.
+   - For incremental edits, use `upsert_zone` (optional `network: { cidr?, vlanId?, gateway?, note? } | null`), `upsert_node` (with explicit `tile`, semantic `zoneId`, or `relativeTo: { nodeId, direction, gap }`, plus optional `ip`, `subtitle`, `overlays`, and `iconScale`), `connect_nodes` (supports optional `waypoints`, `labelPosition`, `animated: true`, `category`, and `speed`), `manage_overlay` (`upsert`/`remove` mesh overlays), and `upsert_textbox`.
 
 4. **Refine layout when needed**
    - Run `auto_layout` with:
@@ -33,7 +33,7 @@ Follow this sequence whenever creating or modifying a diagram:
 
 5. **Always validate before finishing**
    - Run `validate_diagram` after edits and fix all issues until `errorCount === 0`.
-   - Review warnings too (`NODE_TILE_COLLISION`, `UNKNOWN_ICON`, `UNKNOWN_COLOR`, `CONNECTOR_SELF_LOOP`) and resolve them so the diagram is completely clean.
+   - Review warnings too (`NODE_TILE_COLLISION`, `UNKNOWN_ICON`, `UNKNOWN_COLOR`, `CONNECTOR_SELF_LOOP`, `INVALID_IP`, `IP_OUTSIDE_ZONE_CIDR`, `UNKNOWN_OVERLAY`) and resolve them so the diagram is completely clean.
 
 6. **Render a visual preview**
    - Call `export_svg` (or read `diagram://{id}/svg`) to verify visual balance, label legibility, and connector routing.
@@ -47,6 +47,7 @@ Follow this sequence whenever creating or modifying a diagram:
   - `style: "DASHED"` — asynchronous events, message queues, and control-plane watches
   - `style: "DOTTED"` — telemetry, metrics, logs, and observability streams
   - Set `direction` (`FORWARD`, `BACKWARD`, `BIDIRECTIONAL`, `NONE`) and concise `description` badges (`HTTPS`, `gRPC`, `OrderCreated`).
+  - For network/homelab diagrams, set `category` (`network`, `tunnel`, `wireless`, `power`, `storage`, `mgmt`) and optional `speed` (`10G`, `2×2.5G`, `Trunk +3`) on connectors, `network` (`vlanId`, `cidr`, `gateway`, `note`) on subnet zones, and `ip` / `subtitle` / `overlays` on nodes. Model mesh overlays (Tailscale, WireGuard, NetBird) with `manage_overlay` instead of full-mesh connector lines.
 - **Use hierarchical multi-view drill-down for complex architectures:** Rather than crowding 25+ components into a single canvas, use `manage_view` with `parentViewId` plus `linkedViewId` on overview nodes or zones (`ADR-0013`) to build C4-style zoom-in/zoom-out layers (e.g., `System Overview` → click `Services Mesh` or `Orders Service` → detailed internals view).
 
 ## Icon Rules
