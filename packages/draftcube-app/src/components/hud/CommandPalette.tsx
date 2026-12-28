@@ -18,6 +18,7 @@ import {
   HelpCircle,
   Layers,
   LayoutTemplate,
+  Link2,
   type LucideIcon,
   PanelLeft,
   Play,
@@ -41,6 +42,7 @@ import {
   exportDiagramSvgFile
 } from '@/services/exportService';
 import { searchCatalogIcons } from '@/services/iconPacks';
+import { copyShareLinkToClipboard } from '@/services/shareService';
 import { useEditorStore } from '@/store/editorStore';
 
 interface PaletteItem {
@@ -204,6 +206,21 @@ export const CommandPalette = () => {
         subtitle: 'Arrange nodes into an isometric grid',
         icon: Sparkles,
         run: () => runAutoLayout('grid')
+      },
+      {
+        id: 'action:copy-share-link',
+        category: 'Action',
+        label: 'Copy Share Link',
+        subtitle: 'Copy stateless URL snapshot link to clipboard',
+        icon: Link2,
+        run: () => {
+          void copyShareLinkToClipboard(document).catch((error) => {
+            setServerState({
+              lastError:
+                error instanceof Error ? error.message : 'Failed to copy share link to clipboard.'
+            });
+          });
+        }
       },
       {
         id: 'action:copy-svg',

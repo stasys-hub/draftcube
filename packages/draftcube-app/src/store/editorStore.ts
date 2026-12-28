@@ -39,6 +39,11 @@ import {
   saveServerDiagram
 } from '@/services/apiClient';
 import { sanitizeSvgDataUrl } from '@/services/iconPacks';
+import {
+  clearShareHashFromUrl,
+  decodeSharedSnapshotFromHash,
+  sanitizeSharedDiagram
+} from '@/services/shareService';
 import type {
   ClipboardPayload,
   ConnectorLabelMode,
@@ -424,10 +429,11 @@ const scheduleLocalPersist = (getState: () => EditorStoreState): void => {
     clearTimeout(localPersistTimer);
     localPersistTimer = null;
   }
+  if (getState().sharedSnapshotMode) return;
   localPersistTimer = setTimeout(() => {
     localPersistTimer = null;
     const state = getState();
-    if (state.serverAvailable) return;
+    if (state.serverAvailable || state.sharedSnapshotMode) return;
     const records = loadLocalDiagramsMap();
     records[state.diagramId] = {
       id: state.diagramId,
@@ -520,8 +526,10 @@ export const useEditorStore = create<EditorStoreState>((set, get) => {
         set({
           savedDiagrams: toServerSummaries(metas),
           syncMode: 'server-connected',
+          sharedSnapshotMode: false,
           lastError: null
         });
+        clearShareHashFromUrl();
         safeLocalStorageSet(LOCAL_ACTIVE_ID_STORAGE_KEY, created.id);
         connectToServerDiagram(created.id);
         return;
@@ -542,6 +550,7 @@ export const useEditorStore = create<EditorStoreState>((set, get) => {
     };
     saveLocalDiagramsMap(localMap);
     safeLocalStorageSet(LOCAL_ACTIVE_ID_STORAGE_KEY, localId);
+    clearShareHashFromUrl();
 
     get().setDocument(doc, {
       id: localId,
@@ -551,7 +560,8 @@ export const useEditorStore = create<EditorStoreState>((set, get) => {
     });
     set({
       savedDiagrams: toLocalSummaries(localMap),
-      syncMode: 'local'
+      syncMode: 'local',
+      sharedSnapshotMode: false
     });
   };
 
@@ -594,6 +604,7 @@ export const useEditorStore = create<EditorStoreState>((set, get) => {
     lastError: null,
     lastSavedAt: null,
     remoteNotice: null,
+    sharedSnapshotMode: false,
 
     executeCommand: (command: DiagramCommand) => {
       get().executeCommands([command]);
@@ -2238,9 +2249,63 @@ export const useEditorStore = create<EditorStoreState>((set, get) => {
       });
     },
 
+    loadSharedSnapshot: (rawDocument: DiagramDocument) => {
+      disconnectLiveSync();
+      if (localPersistTimer !== null) {
+        clearTimeout(localPersistTimer);
+        localPersistTimer = null;
+      }
+      clearActiveTransaction();
+      const sanitized = sanitizeSharedDiagram(rawDocument);
+      const ephemeralId = `shared-snapshot-${Date.now().toString(36)}`;
+      get().setDocument(sanitized, {
+        id: ephemeralId,
+        revision: 1,
+        updatedAt: new Date().toISOString(),
+        markClean: true
+      });
+      set({
+        sharedSnapshotMode: true,
+        lastError: null
+      });
+    },
+
+    saveSharedSnapshotCopy: async () => {
+      const currentDoc = get().document;
+      clearShareHashFromUrl();
+      set({ sharedSnapshotMode: false });
+      await get().createFromDocument(currentDoc);
+      set({ lastSavedAt: Date.now() });
+    },
+
+    dismissSharedSnapshot: async () => {
+      clearShareHashFromUrl();
+      set({
+        sharedSnapshotMode: false,
+        dirty: false,
+        past: [],
+        future: [],
+        lastError: null
+      });
+      await get().initializeStorage();
+    },
+
     initializeStorage: async () => {
       const settings = loadStoredSettings();
       set({ settings });
+
+      // Check for a stateless `#s=v1...` URL snapshot before touching workspace storage.
+      const rawHash = typeof window !== 'undefined' ? window.location.hash : '';
+      let sharedDoc: DiagramDocument | null = null;
+      let sharedDecodeError: string | null = null;
+      if (rawHash) {
+        try {
+          sharedDoc = await decodeSharedSnapshotFromHash(rawHash);
+        } catch (error) {
+          sharedDecodeError =
+            error instanceof Error ? error.message : 'Failed to decode shared snapshot link.';
+        }
+      }
 
       const status = await checkServerStatus();
       if (status.available) {
@@ -2251,8 +2316,13 @@ export const useEditorStore = create<EditorStoreState>((set, get) => {
             serverAvailable: true,
             syncMode: 'server-connected',
             savedDiagrams: summaries,
-            lastError: null
+            lastError: sharedDecodeError
           });
+
+          if (sharedDoc) {
+            get().loadSharedSnapshot(sharedDoc);
+            return;
+          }
 
           if (metas.length > 0) {
             const preferredId = safeLocalStorageGet(LOCAL_ACTIVE_ID_STORAGE_KEY);
@@ -2260,6 +2330,9 @@ export const useEditorStore = create<EditorStoreState>((set, get) => {
               (preferredId ? metas.find((m) => m.id === preferredId) : undefined) ?? metas[0];
             if (target) {
               await get().openDiagram(target.id);
+              if (sharedDecodeError) {
+                set({ lastError: sharedDecodeError });
+              }
               return;
             }
           }
@@ -2275,7 +2348,8 @@ export const useEditorStore = create<EditorStoreState>((set, get) => {
           });
           set({
             savedDiagrams: toServerSummaries(refreshed),
-            syncMode: 'server-connected'
+            syncMode: 'server-connected',
+            lastError: sharedDecodeError
           });
           safeLocalStorageSet(LOCAL_ACTIVE_ID_STORAGE_KEY, created.id);
           connectToServerDiagram(created.id);
@@ -2286,7 +2360,7 @@ export const useEditorStore = create<EditorStoreState>((set, get) => {
           set({
             serverAvailable: true,
             syncMode: 'server-offline',
-            lastError: message
+            lastError: sharedDecodeError ?? message
           });
         }
       }
@@ -2294,6 +2368,17 @@ export const useEditorStore = create<EditorStoreState>((set, get) => {
       // Local browser storage mode (when server is unavailable or unreachable).
       disconnectLiveSync();
       const localMap = loadLocalDiagramsMap();
+
+      if (sharedDoc) {
+        set({
+          serverAvailable: false,
+          syncMode: 'local',
+          savedDiagrams: toLocalSummaries(localMap)
+        });
+        get().loadSharedSnapshot(sharedDoc);
+        return;
+      }
+
       if (Object.keys(localMap).length === 0) {
         const starter = createStarterDiagram();
         const now = new Date().toISOString();
@@ -2330,7 +2415,8 @@ export const useEditorStore = create<EditorStoreState>((set, get) => {
       set({
         serverAvailable: false,
         syncMode: 'local',
-        savedDiagrams: summaries
+        savedDiagrams: summaries,
+        ...(sharedDecodeError ? { lastError: sharedDecodeError } : {})
       });
     },
 
@@ -2378,6 +2464,7 @@ export const useEditorStore = create<EditorStoreState>((set, get) => {
     },
 
     openDiagram: async (id: string) => {
+      clearShareHashFromUrl();
       if (get().serverAvailable) {
         try {
           const record = await getServerDiagram(id);
@@ -2391,6 +2478,7 @@ export const useEditorStore = create<EditorStoreState>((set, get) => {
           connectToServerDiagram(record.id);
           set((state) => ({
             syncMode: 'server-connected',
+            sharedSnapshotMode: false,
             lastError: null,
             remoteNotice: state.remoteNotice?.diagramId === record.id ? null : state.remoteNotice
           }));
@@ -2418,13 +2506,18 @@ export const useEditorStore = create<EditorStoreState>((set, get) => {
         updatedAt: record.updatedAt,
         markClean: true
       });
-      if (get().remoteNotice?.diagramId === record.id) {
-        set({ remoteNotice: null });
-      }
+      set((state) => ({
+        sharedSnapshotMode: false,
+        remoteNotice: state.remoteNotice?.diagramId === record.id ? null : state.remoteNotice
+      }));
     },
 
     saveCurrentDiagram: async () => {
       const state = get();
+      if (state.sharedSnapshotMode) {
+        await get().saveSharedSnapshotCopy();
+        return;
+      }
       if (state.serverAvailable) {
         set({ syncMode: 'server-syncing' });
         try {

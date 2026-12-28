@@ -1,5 +1,5 @@
 import { STARTER_TEMPLATES } from '@draftcube/core';
-import { Box, Check, LayoutTemplate, X } from 'lucide-react';
+import { Box, Check, LayoutTemplate, Link2, X } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { IsometricCanvas } from '@/components/canvas/IsometricCanvas';
 import { CommandPalette } from '@/components/hud/CommandPalette';
@@ -14,6 +14,7 @@ import { WorkspaceModals } from '@/components/sidebar/WorkspaceModals';
 import { WorkspacePanel } from '@/components/sidebar/WorkspacePanel';
 import { Badge, Button, FLOATING_SURFACE_CLASS, TooltipProvider } from '@/components/ui/primitives';
 import { cn } from '@/lib/cn';
+import { decodeSharedSnapshotFromHash } from '@/services/shareService';
 import { useEditorStore } from '@/store/editorStore';
 
 /**
@@ -27,6 +28,7 @@ export default function App() {
   const lastError = useEditorStore((s) => s.lastError);
   const lastSavedAt = useEditorStore((s) => s.lastSavedAt);
   const remoteNotice = useEditorStore((s) => s.remoteNotice);
+  const sharedSnapshotMode = useEditorStore((s) => s.sharedSnapshotMode);
   const diagramId = useEditorStore((s) => s.diagramId);
   const document = useEditorStore((s) => s.document);
   const activeViewId = useEditorStore((s) => s.activeViewId);
@@ -35,6 +37,9 @@ export default function App() {
   const initializeStorage = useEditorStore((s) => s.initializeStorage);
   const openDiagram = useEditorStore((s) => s.openDiagram);
   const dismissRemoteNotice = useEditorStore((s) => s.dismissRemoteNotice);
+  const loadSharedSnapshot = useEditorStore((s) => s.loadSharedSnapshot);
+  const saveSharedSnapshotCopy = useEditorStore((s) => s.saveSharedSnapshotCopy);
+  const dismissSharedSnapshot = useEditorStore((s) => s.dismissSharedSnapshot);
   const setServerState = useEditorStore((s) => s.setServerState);
   const applyTemplateToActiveView = useEditorStore((s) => s.applyTemplateToActiveView);
   const setTool = useEditorStore((s) => s.setTool);
@@ -54,6 +59,24 @@ export default function App() {
   useEffect(() => {
     void initializeStorage();
   }, [initializeStorage]);
+
+  useEffect(() => {
+    const handleHashChange = () => {
+      void decodeSharedSnapshotFromHash(window.location.hash)
+        .then((decoded) => {
+          if (decoded) {
+            loadSharedSnapshot(decoded);
+          }
+        })
+        .catch((error) => {
+          const message =
+            error instanceof Error ? error.message : 'Failed to decode shared snapshot link.';
+          setServerState({ lastError: message });
+        });
+    };
+    window.addEventListener('hashchange', handleHashChange);
+    return () => window.removeEventListener('hashchange', handleHashChange);
+  }, [loadSharedSnapshot, setServerState]);
 
   // Auto-collapse the left workspace panel on narrow (<1024px) viewports so the canvas stays usable.
   useEffect(() => {
@@ -213,6 +236,36 @@ export default function App() {
                 ))}
               </div>
             </section>
+          </div>
+        )}
+
+        {sharedSnapshotMode && !isPresenting && (
+          <div
+            role="status"
+            aria-label="Shared snapshot banner"
+            className={cn(
+              'fixed left-1/2 z-40 flex -translate-x-1/2 items-center gap-2.5 px-3.5 py-2 text-xs text-[var(--text-primary)]',
+              FLOATING_SURFACE_CLASS,
+              lastError ? 'top-14' : 'top-3'
+            )}
+          >
+            <Link2 className="h-3.5 w-3.5 shrink-0 text-[var(--accent)]" />
+            <span className="font-medium">Viewing shared snapshot</span>
+            <Button
+              variant="default"
+              size="sm"
+              className="h-6 px-2.5 text-[11px]"
+              onClick={() => void saveSharedSnapshotCopy().catch(() => undefined)}
+            >
+              Save Copy to Workspace
+            </Button>
+            <button
+              type="button"
+              onClick={() => void dismissSharedSnapshot().catch(() => undefined)}
+              className="rounded px-1.5 py-0.5 text-[11px] font-medium text-[var(--text-secondary)] transition-colors hover:bg-[var(--surface-subtle)] hover:text-[var(--text-primary)] cursor-pointer"
+            >
+              Return to Workspace
+            </button>
           </div>
         )}
 

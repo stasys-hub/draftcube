@@ -12,6 +12,7 @@ import {
   HardDrive,
   HelpCircle,
   Layers,
+  Link2,
   type LucideIcon,
   PanelLeftClose,
   PanelLeftOpen,
@@ -43,6 +44,7 @@ import {
   TooltipProvider
 } from '@/components/ui/primitives';
 import { cn } from '@/lib/cn';
+import { copyShareLinkToClipboard } from '@/services/shareService';
 import { useEditorStore } from '@/store/editorStore';
 import type { SyncMode, WorkspacePanelTab } from '@/types/editor';
 import { AiLayoutPanel } from './panels/AiLayoutPanel';
@@ -113,6 +115,7 @@ const renderActiveTabContent = (tab: WorkspacePanelTab): React.ReactNode => {
  */
 export const WorkspacePanel = () => {
   const title = useEditorStore((s) => s.document.title);
+  const document = useEditorStore((s) => s.document);
   const revision = useEditorStore((s) => s.revision);
   const dirty = useEditorStore((s) => s.dirty);
   const lastSavedAt = useEditorStore((s) => s.lastSavedAt);
@@ -128,6 +131,7 @@ export const WorkspacePanel = () => {
   const setActiveModal = useEditorStore((s) => s.setActiveModal);
   const setValidationOpen = useEditorStore((s) => s.setValidationOpen);
   const setCommandPaletteOpen = useEditorStore((s) => s.setCommandPaletteOpen);
+  const setServerState = useEditorStore((s) => s.setServerState);
   const saveCurrentDiagram = useEditorStore((s) => s.saveCurrentDiagram);
 
   const [editingTitle, setEditingTitle] = useState(false);
@@ -286,6 +290,21 @@ export const WorkspacePanel = () => {
                 <DropdownMenuItem onSelect={() => setActiveModal('io')}>
                   <ArrowDownUp className="h-3.5 w-3.5 text-[var(--text-secondary)]" />
                   <span className="flex-1">Import / Export</span>
+                </DropdownMenuItem>
+                <DropdownMenuItem
+                  onSelect={() => {
+                    void copyShareLinkToClipboard(document).catch((error) => {
+                      setServerState({
+                        lastError:
+                          error instanceof Error
+                            ? error.message
+                            : 'Failed to copy share link to clipboard.'
+                      });
+                    });
+                  }}
+                >
+                  <Link2 className="h-3.5 w-3.5 text-[var(--text-secondary)]" />
+                  <span className="flex-1">Copy Share Link</span>
                 </DropdownMenuItem>
                 <DropdownMenuItem onSelect={() => void saveCurrentDiagram()}>
                   <Save className="h-3.5 w-3.5 text-[var(--text-secondary)]" />

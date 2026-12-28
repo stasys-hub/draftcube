@@ -1,6 +1,6 @@
 # ADR-0010 Shareable URL Snapshot Links
 
-- **Status:** Proposed
+- **Status:** Accepted
 - **Date:** 2026-12-16
 - **Decision Makers:** Maintainer
 
