@@ -1,5 +1,6 @@
 import { getCoreIcon } from './catalog/defaultIcons.js';
 import type { ValidationIssue } from './contracts.js';
+import { DEFAULT_TILE_SIZE, isoToScreen, normalizeBounds, type ScreenPoint } from './geometry.js';
 import {
   isIpv4InCidr,
   isTileInsideZone,
@@ -9,7 +10,13 @@ import {
   parseIpv4Cidr
 } from './network.js';
 import { tileKey } from './pathfinder.js';
-import { diagramDocumentSchema } from './schema/diagram.js';
+import {
+  diagramDocumentSchema,
+  MAX_ICON_SCALE,
+  MIN_ICON_SCALE,
+  type Zone
+} from './schema/diagram.js';
+import { computeNodeLabelLayout } from './svg.js';
 
 const HOST_SHORTHAND_REGEX = /^\.(\d{1,3})$/;
 
@@ -47,6 +54,99 @@ const collectDuplicateIds = (
 
 const isKnownOrHexColor = (color: string, colorIds: ReadonlySet<string>): boolean => {
   return colorIds.has(color) || color.startsWith('#');
+};
+
+const formatValidColorsHint = (colorIds: ReadonlySet<string>): string => {
+  if (colorIds.size === 0) {
+    return 'Use a #hex color or define a color in document.colors.';
+  }
+  return `Valid palette IDs: ${Array.from(colorIds).join(', ')} (or a #hex color).`;
+};
+
+interface ScreenRect {
+  minX: number;
+  minY: number;
+  maxX: number;
+  maxY: number;
+}
+
+const rectsOverlap = (a: ScreenRect, b: ScreenRect): boolean =>
+  a.minX < b.maxX && a.maxX > b.minX && a.minY < b.maxY && a.maxY > b.minY;
+
+const getZoneScreenPolygon = (zone: Zone, tileSize: number): readonly ScreenPoint[] => {
+  const { from, to } = normalizeBounds(zone.from, zone.to);
+  const halfW = tileSize / 2;
+  const halfH = tileSize / 4;
+  const topCorner = isoToScreen({ x: from.x, y: from.y }, tileSize);
+  const rightCorner = isoToScreen({ x: to.x, y: from.y }, tileSize);
+  const bottomCorner = isoToScreen({ x: to.x, y: to.y }, tileSize);
+  const leftCorner = isoToScreen({ x: from.x, y: to.y }, tileSize);
+
+  return [
+    { x: topCorner.x, y: topCorner.y - halfH },
+    { x: rightCorner.x + halfW, y: rightCorner.y },
+    { x: bottomCorner.x, y: bottomCorner.y + halfH },
+    { x: leftCorner.x - halfW, y: leftCorner.y }
+  ];
+};
+
+const pointInConvexPolygon = (pt: ScreenPoint, poly: readonly ScreenPoint[]): boolean => {
+  let hasPos = false;
+  let hasNeg = false;
+  for (let i = 0; i < poly.length; i += 1) {
+    const a = poly[i];
+    const b = poly[(i + 1) % poly.length];
+    if (!a || !b) continue;
+    const cross = (b.x - a.x) * (pt.y - a.y) - (b.y - a.y) * (pt.x - a.x);
+    if (cross > 0) hasPos = true;
+    if (cross < 0) hasNeg = true;
+    if (hasPos && hasNeg) return false;
+  }
+  return true;
+};
+
+const segmentsIntersect = (
+  a1: ScreenPoint,
+  a2: ScreenPoint,
+  b1: ScreenPoint,
+  b2: ScreenPoint
+): boolean => {
+  const cross = (o: ScreenPoint, p: ScreenPoint, q: ScreenPoint): number =>
+    (p.x - o.x) * (q.y - o.y) - (p.y - o.y) * (q.x - o.x);
+  const d1 = cross(a1, a2, b1);
+  const d2 = cross(a1, a2, b2);
+  const d3 = cross(b1, b2, a1);
+  const d4 = cross(b1, b2, a2);
+  return ((d1 > 0 && d2 < 0) || (d1 < 0 && d2 > 0)) && ((d3 > 0 && d4 < 0) || (d3 < 0 && d4 > 0));
+};
+
+const rectIntersectsPolygon = (rect: ScreenRect, poly: readonly ScreenPoint[]): boolean => {
+  const rectCorners: readonly ScreenPoint[] = [
+    { x: rect.minX, y: rect.minY },
+    { x: rect.maxX, y: rect.minY },
+    { x: rect.maxX, y: rect.maxY },
+    { x: rect.minX, y: rect.maxY }
+  ];
+  for (const corner of rectCorners) {
+    if (pointInConvexPolygon(corner, poly)) return true;
+  }
+  for (const pt of poly) {
+    if (pt.x >= rect.minX && pt.x <= rect.maxX && pt.y >= rect.minY && pt.y <= rect.maxY) {
+      return true;
+    }
+  }
+  for (let i = 0; i < rectCorners.length; i += 1) {
+    const r1 = rectCorners[i];
+    const r2 = rectCorners[(i + 1) % rectCorners.length];
+    if (!r1 || !r2) continue;
+    for (let j = 0; j < poly.length; j += 1) {
+      const p1 = poly[j];
+      const p2 = poly[(j + 1) % poly.length];
+      if (!p1 || !p2) continue;
+      if (segmentsIntersect(r1, r2, p1, p2)) return true;
+    }
+  }
+  return false;
 };
 
 /**
@@ -244,7 +344,7 @@ export const validateDiagram = (input: unknown): ValidationIssue[] => {
         issues.push({
           code: 'UNKNOWN_COLOR',
           severity: 'warning',
-          message: `Zone "${zone.id}" references unknown color "${zone.color}".`,
+          message: `Zone "${zone.id}" references unknown color "${zone.color}". ${formatValidColorsHint(colorIds)}`,
           path: `${viewPath}.zones.${zoneIndex}.color`,
           elementId: zone.id
         });
@@ -339,7 +439,7 @@ export const validateDiagram = (input: unknown): ValidationIssue[] => {
         issues.push({
           code: 'UNKNOWN_COLOR',
           severity: 'warning',
-          message: `Connector "${conn.id}" references unknown color "${conn.color}".`,
+          message: `Connector "${conn.id}" references unknown color "${conn.color}". ${formatValidColorsHint(colorIds)}`,
           path: `${viewPath}.connectors.${connIndex}.color`,
           elementId: conn.id
         });
@@ -379,6 +479,118 @@ export const validateDiagram = (input: unknown): ValidationIssue[] => {
             message: `Connector "${conn.id}" forms a self-loop on node "${referencedItems[0] ?? ''}".`,
             path: `${viewPath}.connectors.${connIndex}`,
             elementId: conn.id
+          });
+        }
+      }
+    });
+
+    // Screen-space visual overlap checks for elevated node labels and textBoxes.
+    const tileSize = DEFAULT_TILE_SIZE;
+    const halfH = tileSize / 4;
+    const blockHalfH = halfH * 0.62;
+    const customIconById = new Map(doc.customIcons.map((icon) => [icon.id, icon]));
+    const zonePolygons = view.zones.map((zone) => ({
+      zone,
+      poly: getZoneScreenPolygon(zone, tileSize)
+    }));
+
+    const nodeVisualBounds: Array<{ id: string; labelRect: ScreenRect; iconRect: ScreenRect }> = [];
+    view.items.forEach((vi, itemIndex) => {
+      const item = itemById.get(vi.id);
+      const label = item?.name ?? vi.id;
+      const customIcon = item ? customIconById.get(item.icon) : undefined;
+      const rawScale = vi.iconScale ?? customIcon?.scale ?? 1;
+      const iconScale = Math.min(MAX_ICON_SCALE, Math.max(MIN_ICON_SCALE, rawScale));
+      const c = isoToScreen(vi.tile, tileSize);
+      const activeHalfH = blockHalfH * iconScale;
+      const hasSubLabel = Boolean(item?.ip?.trim() || item?.subtitle?.trim());
+      const descHeight = hasSubLabel ? 14 : 0;
+
+      const labelLayout = computeNodeLabelLayout({
+        centerY: c.y,
+        activeHalfH: Math.max(blockHalfH * 0.85, activeHalfH),
+        labelHeight: vi.labelHeight,
+        descHeight
+      });
+      const pillWidth = Math.max(46, label.length * 6.9 + 16);
+      const labelRect: ScreenRect = {
+        minX: c.x - pillWidth / 2,
+        minY: labelLayout.labelY - 11,
+        maxX: c.x + pillWidth / 2,
+        maxY: labelLayout.labelY + 7
+      };
+      const iconHalfW = tileSize * 0.36 * iconScale;
+      const iconRect: ScreenRect = {
+        minX: c.x - iconHalfW,
+        minY: c.y - tileSize * 0.52 * iconScale,
+        maxX: c.x + iconHalfW,
+        maxY: c.y + activeHalfH
+      };
+      nodeVisualBounds.push({ id: vi.id, labelRect, iconRect });
+
+      if (labelLayout.isElevated) {
+        for (const { zone, poly } of zonePolygons) {
+          if (isTileInsideZone(vi.tile, zone)) continue;
+          if (rectIntersectsPolygon(labelRect, poly)) {
+            issues.push({
+              code: 'LABEL_CROSSES_ZONE',
+              severity: 'warning',
+              message: `Elevated label for node "${vi.id}" (labelHeight=${vi.labelHeight}) overlaps neighboring zone "${zone.id}". Reduce labelHeight or increase spacing.`,
+              path: `${viewPath}.items.${itemIndex}.labelHeight`,
+              elementId: vi.id
+            });
+          }
+        }
+      }
+    });
+
+    const textBoxRects: Array<{ id: string; rect: ScreenRect; index: number }> = [];
+    view.textBoxes.forEach((tb, tbIndex) => {
+      const center = isoToScreen(tb.tile, tileSize);
+      const fontSize = Math.max(10, Math.min(48, tb.fontSize));
+      const boxWidth = Math.max(52, tb.content.length * (fontSize * 0.58) + 20);
+      const boxHeight = fontSize + 14;
+      const rect: ScreenRect = {
+        minX: center.x - boxWidth / 2,
+        minY: center.y - boxHeight / 2,
+        maxX: center.x + boxWidth / 2,
+        maxY: center.y + boxHeight / 2
+      };
+
+      for (const prev of textBoxRects) {
+        if (rectsOverlap(rect, prev.rect)) {
+          issues.push({
+            code: 'TEXTBOX_OVERLAP',
+            severity: 'warning',
+            message: `Text box "${tb.id}" overlaps text box "${prev.id}". Shorten text or move tile.`,
+            path: `${viewPath}.textBoxes.${tbIndex}`,
+            elementId: tb.id
+          });
+        }
+      }
+      textBoxRects.push({ id: tb.id, rect, index: tbIndex });
+
+      for (const node of nodeVisualBounds) {
+        if (rectsOverlap(rect, node.iconRect) || rectsOverlap(rect, node.labelRect)) {
+          issues.push({
+            code: 'TEXTBOX_OVERLAP',
+            severity: 'warning',
+            message: `Text box "${tb.id}" overlaps node "${node.id}". Move tile or shorten content.`,
+            path: `${viewPath}.textBoxes.${tbIndex}`,
+            elementId: tb.id
+          });
+        }
+      }
+
+      for (const { zone, poly } of zonePolygons) {
+        if (isTileInsideZone(tb.tile, zone)) continue;
+        if (rectIntersectsPolygon(rect, poly)) {
+          issues.push({
+            code: 'TEXTBOX_OVERLAP',
+            severity: 'warning',
+            message: `Text box "${tb.id}" extends into neighboring zone "${zone.id}". Move tile further away or shorten content.`,
+            path: `${viewPath}.textBoxes.${tbIndex}`,
+            elementId: tb.id
           });
         }
       }

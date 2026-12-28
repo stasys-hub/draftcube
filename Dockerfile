@@ -27,6 +27,7 @@ FROM node:22-alpine AS runtime
 WORKDIR /app
 
 ARG INSTALL_ICON_PACKS=""
+ARG ENABLE_PNG_EXPORT=false
 
 ENV NODE_ENV=production \
   PORT=3000 \
@@ -47,6 +48,10 @@ COPY --from=build /app/packages/draftcube-app/build ./public
 COPY scripts/install-icon-packs.mjs ./scripts/install-icon-packs.mjs
 
 RUN mkdir -p /data && \
+  if [ "$ENABLE_PNG_EXPORT" = "true" ]; then \
+    apk add --no-cache fontconfig ttf-dejavu && \
+    npm install --no-save --omit=dev sharp; \
+  fi && \
   if [ -n "$INSTALL_ICON_PACKS" ]; then \
     INSTALL_ICON_PACKS="$INSTALL_ICON_PACKS" node scripts/install-icon-packs.mjs --data-dir /data; \
   fi && \

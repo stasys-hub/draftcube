@@ -11,8 +11,8 @@ Design, edit, validate, and export crisp 2.5D isometric architecture diagrams us
 
 Follow this sequence whenever creating or modifying a diagram:
 
-1. **Discover icons or starter templates first**
-   - Call `search_icons` (or read `icons://catalog`) before choosing icon IDs so every node references a real built-in `core:*` icon or an installed pack/custom icon.
+1. **Discover icons, colors, or starter templates first**
+   - Call `search_icons` (or read `icons://catalog`) before choosing icon IDs or color IDs. `icons://catalog` returns the built-in `core:*` icons, the default color palette (`blue`, `indigo`, `emerald`, `amber`, `rose`, `slate`, or any `#hex` color), and installed icon packs.
    - If the request fits a common pattern (`microservices`, `kubernetes-cluster`, `event-driven-pipeline`, `ai-rag-stack`), inspect `list_templates` (or `templates://catalog`) and bootstrap with `apply_template`.
    - If the user has existing Compose (`compose.yml`), Podman Quadlet (`.container`/`.pod`/`.network`/`.volume`), `podman generate kube`, or Kubernetes / `helm template` YAML manifests, call `import_infrastructure` first to generate a deterministic, collision-free baseline diagram with secret values redacted, then refine labels/styling if needed.
    - For an existing diagram, inspect `get_diagram` (or `diagram://{id}`) first; large base64 custom assets are automatically stripped to `<custom-asset>` to preserve context budget.
@@ -22,7 +22,7 @@ Follow this sequence whenever creating or modifying a diagram:
    - Give every zone at least **1 tile of padding** around its interior nodes (for example, if nodes sit at `x: 1..3, y: 1..5`, size the zone `from: { x: 0, y: 0 }, to: { x: 4, y: 6 }`) and leave a 1–2 tile gap between adjacent zones.
 
 3. **Author elements atomically**
-   - Prefer `batch_commands` when creating or updating multiple zones, nodes, connectors, and text boxes together. All commands execute atomically in a single revision and broadcast live to open browser editor sessions over WebSocket.
+   - Prefer `batch_commands` when creating or updating multiple zones, nodes, connectors, views, and text boxes together. All commands execute atomically in a single revision and broadcast live to open browser editor sessions over WebSocket. `batch_commands` supports the full authoring surface, including semantic `zoneId` and `relativeTo` placement on `upsertNode` (even referencing zones or nodes created earlier in the same batch), `linkedViewId`, `parentViewId`, and `animated`.
    - For incremental edits, use `upsert_zone` (optional `network: { cidr?, vlanId?, gateway?, note?, badgeEdge? } | null`), `upsert_node` (with explicit `tile`, semantic `zoneId`, or `relativeTo: { nodeId, direction, gap }`, plus optional `ip`, `subtitle`, `overlays`, and `iconScale`), `connect_nodes` (supports optional `waypoints`, `labelPosition`, `animated: true`, `category`, and `speed`), `manage_overlay` (`upsert`/`remove` mesh overlays), and `upsert_textbox`.
 
 4. **Refine layout when needed**
@@ -33,10 +33,10 @@ Follow this sequence whenever creating or modifying a diagram:
 
 5. **Always validate before finishing**
    - Run `validate_diagram` after edits and fix all issues until `errorCount === 0`.
-   - Review warnings too (`NODE_TILE_COLLISION`, `UNKNOWN_ICON`, `UNKNOWN_COLOR`, `CONNECTOR_SELF_LOOP`, `INVALID_IP`, `IP_OUTSIDE_ZONE_CIDR`, `UNKNOWN_OVERLAY`) and resolve them so the diagram is completely clean.
+   - Review warnings too (`NODE_TILE_COLLISION`, `TEXTBOX_OVERLAP`, `LABEL_CROSSES_ZONE`, `UNKNOWN_ICON`, `UNKNOWN_COLOR`, `CONNECTOR_SELF_LOOP`, `INVALID_IP`, `IP_OUTSIDE_ZONE_CIDR`, `UNKNOWN_OVERLAY`) and resolve them so the diagram is completely clean.
 
 6. **Render a visual preview**
-   - Call `export_svg` (or read `diagram://{id}/svg`) to verify visual balance, label legibility, and connector routing.
+   - Call `export_png` (returns an MCP `image/png` content block when optional `sharp` is installed) or `export_svg` (or read `diagram://{id}/svg`) to verify visual balance, label legibility, and connector routing.
 
 ## Visual Polish Heuristics
 

@@ -27,6 +27,7 @@ This directory tracks all significant architectural, tooling, licensing, UI, and
 | [ADR-0013](./0013-hierarchical-drill-down-views.md) | Hierarchical Drill-Down Views (Zoom-In / Zoom-Out) | Accepted | 2026-12-17 |
 | [ADR-0014](./0014-rebrand-and-decouple-to-draftcube.md) | Rebrand and Decouple to Draftcube | Accepted | 2026-12-17 |
 | [ADR-0015](./0015-network-zones-and-link-layers.md) | Network Zones, Node IP Metadata, Link Categories, and Overlay Dots | Accepted | 2026-12-20 |
+| [ADR-0016](./0016-mcp-png-export-for-visual-verification.md) | Optional MCP PNG Export (`export_png`) for Agent Visual Verification | Accepted | 2026-12-28 |
 
 ## Creating a New ADR
 
