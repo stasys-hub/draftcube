@@ -7,6 +7,7 @@ import {
   ChevronDown,
   Cloud,
   CloudOff,
+  ExternalLink,
   FolderKanban,
   HardDrive,
   HelpCircle,
@@ -54,6 +55,8 @@ interface TabConfig {
   label: string;
   icon: LucideIcon;
 }
+
+const PROJECT_GITHUB_URL = 'https://github.com/stasys-hub/draftcube';
 
 const WORKSPACE_TABS: readonly TabConfig[] = [
   { id: 'icons', label: 'Icons', icon: Boxes },
@@ -333,6 +336,15 @@ export const WorkspacePanel = () => {
                   <kbd className="rounded bg-[var(--surface-subtle)] px-1.5 py-0.5 font-mono text-[10px] text-[var(--text-secondary)]">
                     ?
                   </kbd>
+                </DropdownMenuItem>
+
+                <DropdownMenuSeparator />
+
+                <DropdownMenuItem asChild>
+                  <a href={PROJECT_GITHUB_URL} target="_blank" rel="noopener noreferrer">
+                    <ExternalLink className="h-3.5 w-3.5 text-[var(--text-secondary)]" />
+                    <span className="flex-1">GitHub</span>
+                  </a>
                 </DropdownMenuItem>
               </DropdownMenuContent>
             </DropdownMenu>
