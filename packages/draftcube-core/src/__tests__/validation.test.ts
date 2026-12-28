@@ -118,5 +118,64 @@ describe('validateDiagram', () => {
     expect(codes.has('UNKNOWN_COLOR:warning')).toBe(true);
     expect(codes.has('MISSING_CONNECTOR_TARGET:error')).toBe(true);
     expect(codes.has('CONNECTOR_SELF_LOOP:warning')).toBe(true);
+
+    const unknownColorIssues = issues.filter((i) => i.code === 'UNKNOWN_COLOR');
+    expect(unknownColorIssues).toHaveLength(2);
+    for (const issue of unknownColorIssues) {
+      expect(issue.message).toContain('blue');
+      expect(issue.message).toContain('slate');
+      expect(issue.message).toContain('#hex');
+    }
+  });
+
+  it('warns when wide textBoxes overlap nodes or neighboring zones and when elevated labels cross into neighboring zones', () => {
+    const base = createEmptyDiagram('Visual Overlap');
+    const { document } = applyCommands(base, [
+      {
+        type: 'upsertZone',
+        id: 'top-zone',
+        from: { x: 0, y: 0 },
+        to: { x: 3, y: 3 },
+        color: 'blue',
+        label: 'Top Zone'
+      },
+      {
+        type: 'upsertZone',
+        id: 'bottom-zone',
+        from: { x: 4, y: 4 },
+        to: { x: 6, y: 6 },
+        color: 'emerald',
+        label: 'Bottom Zone'
+      },
+      {
+        type: 'upsertNode',
+        id: 'srv-1',
+        name: 'App Server',
+        icon: 'core:server',
+        tile: { x: 5, y: 5 },
+        labelHeight: 160
+      },
+      {
+        type: 'upsertTextBox',
+        id: 'wide-note',
+        tile: { x: 4, y: 2 },
+        content: 'Very Wide Architecture Annotation Pill That Extends Into Neighboring Zone',
+        fontSize: 18
+      }
+    ]);
+
+    const issues = validateDiagram(document);
+    expect(
+      issues.some(
+        (i) =>
+          i.code === 'LABEL_CROSSES_ZONE' && i.severity === 'warning' && i.elementId === 'srv-1'
+      )
+    ).toBe(true);
+    expect(
+      issues.some(
+        (i) =>
+          i.code === 'TEXTBOX_OVERLAP' && i.severity === 'warning' && i.elementId === 'wide-note'
+      )
+    ).toBe(true);
   });
 });

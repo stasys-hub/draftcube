@@ -1,6 +1,5 @@
 import {
   applyCommand,
-  applyCommands,
   applyTemplateToView,
   autoLayout,
   CORE_ICONS,
@@ -8,6 +7,7 @@ import {
   type CoreIconDefinition,
   connectorCategorySchema,
   createDiagramFromTemplate,
+  DEFAULT_COLORS,
   type DiagramCommand,
   type DiagramDocument,
   type DiagramRecord,
@@ -28,13 +28,23 @@ import { McpServer, ResourceTemplate } from '@modelcontextprotocol/sdk/server/mc
 import type { Variables } from '@modelcontextprotocol/sdk/shared/uriTemplate.js';
 import { z } from 'zod';
 import type { DiagramBackend, PackIconSummary } from './backend.js';
+import { renderSvgToPngWithSharp, type SvgToPngRenderer } from './pngRenderer.js';
 
 /** Configuration options for {@link createDraftcubeMcpServer}. */
 export interface CreateDraftcubeMcpServerOptions {
   backend: DiagramBackend;
   name?: string;
   version?: string;
+  /** Optional SVG-to-PNG rasterizer override (defaults to lazy `sharp` peer dependency). */
+  renderSvgToPng?: SvgToPngRenderer;
 }
+
+const BUILTIN_COLOR_LIST = DEFAULT_COLORS.map((c) => c.id).join(', ');
+
+const colorInputSchema = z
+  .string()
+  .min(1)
+  .describe(`Built-in palette ID (${BUILTIN_COLOR_LIST}) or a #hex color (e.g. "#ef4444").`);
 
 const coordsInputSchema = z.object({
   x: z.number().int(),
@@ -64,9 +74,12 @@ const commandInputSchema = z.discriminatedUnion('type', [
     ip: z.string().min(1).max(64).nullable().optional(),
     subtitle: z.string().min(1).max(80).nullable().optional(),
     overlays: z.array(z.string().min(1)).nullable().optional(),
-    tile: coordsInputSchema,
+    tile: coordsInputSchema.optional(),
+    zoneId: z.string().min(1).optional(),
+    relativeTo: relativePlacementSchema.optional(),
     labelHeight: z.number().min(0).max(400).optional(),
-    iconScale: z.number().min(MIN_ICON_SCALE).max(MAX_ICON_SCALE).optional()
+    iconScale: z.number().min(MIN_ICON_SCALE).max(MAX_ICON_SCALE).optional(),
+    linkedViewId: z.string().min(1).nullable().optional()
   }),
   z.object({
     type: z.literal('moveNodes'),
@@ -86,8 +99,9 @@ const commandInputSchema = z.discriminatedUnion('type', [
     id: safeIdSchema,
     from: coordsInputSchema,
     to: coordsInputSchema,
-    color: z.string().min(1).optional(),
+    color: colorInputSchema.optional(),
     label: z.string().optional(),
+    linkedViewId: z.string().min(1).nullable().optional(),
     network: zoneNetworkSchema.nullable().optional()
   }),
   z.object({
@@ -97,12 +111,13 @@ const commandInputSchema = z.discriminatedUnion('type', [
     sourceItemId: z.string().min(1),
     targetItemId: z.string().min(1),
     waypoints: z.array(coordsInputSchema).optional(),
-    color: z.string().min(1).optional(),
+    color: colorInputSchema.optional(),
     width: z.number().positive().max(40).optional(),
     style: z.enum(['SOLID', 'DASHED', 'DOTTED']).optional(),
     direction: z.enum(['FORWARD', 'BACKWARD', 'BIDIRECTIONAL', 'NONE']).optional(),
     description: z.string().optional(),
     labelPosition: z.number().min(0).max(1).optional(),
+    animated: z.boolean().optional(),
     category: connectorCategorySchema.nullable().optional(),
     speed: z.string().min(1).max(32).nullable().optional()
   }),
@@ -143,7 +158,8 @@ const commandInputSchema = z.discriminatedUnion('type', [
     id: safeIdSchema,
     name: z.string().min(1),
     description: z.string().optional(),
-    duplicateFromViewId: z.string().min(1).optional()
+    duplicateFromViewId: z.string().min(1).optional(),
+    parentViewId: z.string().min(1).nullable().optional()
   }),
   z.object({
     type: z.literal('removeView'),
@@ -255,6 +271,14 @@ const extractTemplateId = (variables: Variables): string => {
   return safeIdSchema.parse(value);
 };
 
+const resolveDiagramId = (args: { diagramId?: string; id?: string }): string => {
+  const resolved = args.diagramId ?? args.id;
+  if (!resolved) {
+    throw new Error('Provide "diagramId" (or alias "id").');
+  }
+  return resolved;
+};
+
 const getDiagramOrThrow = async (backend: DiagramBackend, id: string): Promise<DiagramRecord> => {
   const record = await backend.getDiagram(id);
   if (!record) {
@@ -320,6 +344,7 @@ const resolveNodeTile = (
  */
 export const createDraftcubeMcpServer = (options: CreateDraftcubeMcpServerOptions): McpServer => {
   const { backend } = options;
+  const renderSvgToPng = options.renderSvgToPng ?? renderSvgToPngWithSharp;
   const server = new McpServer({
     name: options.name ?? 'draftcube-mcp',
     version: options.version ?? '0.1.0'
@@ -333,7 +358,7 @@ export const createDraftcubeMcpServer = (options: CreateDraftcubeMcpServerOption
     {
       title: 'Draftcube Icon Catalog',
       description:
-        'Built-in core icons and installed icon pack metadata for semantic diagram authoring.',
+        'Built-in core icons, default color palette IDs, and installed icon pack metadata for semantic diagram authoring.',
       mimeType: 'application/json'
     },
     async (uri) => {
@@ -346,6 +371,7 @@ export const createDraftcubeMcpServer = (options: CreateDraftcubeMcpServerOption
             text: JSON.stringify(
               {
                 coreIcons: CORE_ICONS,
+                colors: DEFAULT_COLORS,
                 installedPacks
               },
               null,
@@ -473,12 +499,14 @@ export const createDraftcubeMcpServer = (options: CreateDraftcubeMcpServerOption
       description:
         'Fetch a Draftcube diagram by ID. Custom icon base64 payloads are stripped unless includeCustomIconData is true.',
       inputSchema: {
-        id: safeIdSchema,
+        diagramId: safeIdSchema.optional().describe('Target diagram ID.'),
+        id: safeIdSchema.optional().describe('Alias for diagramId.'),
         includeCustomIconData: z.boolean().optional()
       }
     },
     async (args) => {
-      const record = await getDiagramOrThrow(backend, args.id);
+      const diagramId = resolveDiagramId(args);
+      const record = await getDiagramOrThrow(backend, diagramId);
       const includeCustomIconData = args.includeCustomIconData ?? false;
       return jsonToolResult({
         id: record.id,
@@ -495,14 +523,16 @@ export const createDraftcubeMcpServer = (options: CreateDraftcubeMcpServerOption
     {
       description: 'Create a new empty Draftcube v2 diagram.',
       inputSchema: {
-        id: safeIdSchema.optional(),
+        diagramId: safeIdSchema.optional().describe('Optional safe diagram ID.'),
+        id: safeIdSchema.optional().describe('Alias for diagramId.'),
         title: z.string().min(1).max(200),
         description: z.string().optional()
       }
     },
     async (args) => {
+      const requestedId = args.diagramId ?? args.id;
       const record = await backend.createDiagram({
-        ...(args.id !== undefined ? { id: args.id } : {}),
+        ...(requestedId !== undefined ? { id: requestedId } : {}),
         title: args.title,
         ...(args.description !== undefined ? { description: args.description } : {})
       });
@@ -520,12 +550,14 @@ export const createDraftcubeMcpServer = (options: CreateDraftcubeMcpServerOption
     {
       description: 'Delete a Draftcube diagram by ID.',
       inputSchema: {
-        id: safeIdSchema
+        diagramId: safeIdSchema.optional().describe('Target diagram ID.'),
+        id: safeIdSchema.optional().describe('Alias for diagramId.')
       }
     },
     async (args) => {
-      const deleted = await backend.deleteDiagram(args.id);
-      return jsonToolResult({ id: args.id, deleted });
+      const diagramId = resolveDiagramId(args);
+      const deleted = await backend.deleteDiagram(diagramId);
+      return jsonToolResult({ id: diagramId, deleted });
     }
   );
 
@@ -578,7 +610,7 @@ export const createDraftcubeMcpServer = (options: CreateDraftcubeMcpServerOption
         id: safeIdSchema,
         from: coordsInputSchema,
         to: coordsInputSchema,
-        color: z.string().min(1).optional(),
+        color: colorInputSchema.optional(),
         label: z.string().optional(),
         linkedViewId: z.string().min(1).nullable().optional(),
         network: zoneNetworkSchema.nullable().optional()
@@ -673,7 +705,7 @@ export const createDraftcubeMcpServer = (options: CreateDraftcubeMcpServerOption
         sourceItemId: z.string().min(1),
         targetItemId: z.string().min(1),
         waypoints: z.array(coordsInputSchema).optional(),
-        color: z.string().min(1).optional(),
+        color: colorInputSchema.optional(),
         width: z.number().positive().max(40).optional(),
         style: z.enum(['SOLID', 'DASHED', 'DOTTED']).optional(),
         direction: z.enum(['FORWARD', 'BACKWARD', 'BIDIRECTIONAL', 'NONE']).optional(),
@@ -837,6 +869,76 @@ export const createDraftcubeMcpServer = (options: CreateDraftcubeMcpServerOption
   );
 
   server.registerTool(
+    'export_png',
+    {
+      description:
+        'Render a Draftcube diagram view as a PNG image content block for visual self-verification. Requires the optional "sharp" peer dependency (or Docker ENABLE_PNG_EXPORT=true); falls back with an actionable install message when unavailable.',
+      inputSchema: {
+        diagramId: safeIdSchema.optional().describe('Target diagram ID.'),
+        id: safeIdSchema.optional().describe('Alias for diagramId.'),
+        viewId: z.string().min(1).optional(),
+        padding: z.number().nonnegative().optional(),
+        background: z.string().min(1).optional(),
+        showGrid: z.boolean().optional(),
+        tileSize: z.number().positive().optional(),
+        theme: z.enum(['light', 'dark']).optional(),
+        projectFlatIcons: z.boolean().optional(),
+        showNodeDescriptions: z.boolean().optional(),
+        scale: z.number().min(0.5).max(3).optional().describe('Rasterization scale (default 1.5).'),
+        maxDimension: z
+          .number()
+          .int()
+          .min(256)
+          .max(4096)
+          .optional()
+          .describe('Maximum output width/height in pixels (default 2048, max 4096).')
+      }
+    },
+    async (args) => {
+      const diagramId = resolveDiagramId(args);
+      const record = await getDiagramOrThrow(backend, diagramId);
+      const svg = exportDiagramToSvg(record.document, {
+        ...(args.viewId !== undefined ? { viewId: args.viewId } : {}),
+        ...(args.padding !== undefined ? { padding: args.padding } : {}),
+        ...(args.background !== undefined ? { background: args.background } : {}),
+        ...(args.showGrid !== undefined ? { showGrid: args.showGrid } : {}),
+        ...(args.tileSize !== undefined ? { tileSize: args.tileSize } : {}),
+        ...(args.theme !== undefined ? { theme: args.theme } : {}),
+        ...(args.projectFlatIcons !== undefined ? { projectFlatIcons: args.projectFlatIcons } : {}),
+        ...(args.showNodeDescriptions !== undefined
+          ? { showNodeDescriptions: args.showNodeDescriptions }
+          : {})
+      });
+      const rendered = await renderSvgToPng(svg, {
+        scale: args.scale ?? 1.5,
+        maxDimension: args.maxDimension ?? 2048
+      });
+      return {
+        content: [
+          {
+            type: 'image' as const,
+            data: rendered.data.toString('base64'),
+            mimeType: 'image/png'
+          },
+          {
+            type: 'text' as const,
+            text: JSON.stringify(
+              {
+                id: record.id,
+                width: rendered.width,
+                height: rendered.height,
+                bytes: rendered.data.byteLength
+              },
+              null,
+              2
+            )
+          }
+        ]
+      };
+    }
+  );
+
+  server.registerTool(
     'list_templates',
     {
       description: 'List all built-in starter architecture templates with component counts.',
@@ -961,7 +1063,7 @@ export const createDraftcubeMcpServer = (options: CreateDraftcubeMcpServerOption
         action: z.enum(['upsert', 'remove']),
         id: safeIdSchema,
         name: z.string().min(1).max(64).optional(),
-        color: z.string().min(1).optional(),
+        color: colorInputSchema.optional(),
         cidr: z.string().min(1).max(64).optional()
       }
     },
@@ -1082,7 +1184,7 @@ export const createDraftcubeMcpServer = (options: CreateDraftcubeMcpServerOption
     'batch_commands',
     {
       description:
-        'Atomically execute multiple DiagramCommand mutations in a single save and live sync broadcast.',
+        'Atomically execute multiple DiagramCommand mutations in a single save and live sync broadcast. Supports semantic zoneId and relativeTo placement on upsertNode commands, including references to zones or nodes created earlier in the same batch.',
       inputSchema: {
         diagramId: safeIdSchema,
         commands: z.array(commandInputSchema).min(1).max(100)
@@ -1090,14 +1192,29 @@ export const createDraftcubeMcpServer = (options: CreateDraftcubeMcpServerOption
     },
     async (args) => {
       const record = await getDiagramOrThrow(backend, args.diagramId);
-      const commands: readonly DiagramCommand[] = args.commands;
-      const { document } = applyCommands(record.document, commands);
-      const saved = await backend.saveDiagram(record.id, document);
+      let currentDoc = record.document;
+
+      for (const rawCommand of args.commands) {
+        let resolvedCommand: DiagramCommand;
+        if (rawCommand.type === 'upsertNode') {
+          const tile = resolveNodeTile(currentDoc, rawCommand);
+          const { zoneId: _zoneId, relativeTo: _relativeTo, ...nodeFields } = rawCommand;
+          resolvedCommand = {
+            ...nodeFields,
+            tile
+          };
+        } else {
+          resolvedCommand = rawCommand;
+        }
+        currentDoc = applyCommand(currentDoc, resolvedCommand).document;
+      }
+
+      const saved = await backend.saveDiagram(record.id, currentDoc);
       return jsonToolResult({
         id: saved.id,
         revision: saved.revision,
         updatedAt: saved.updatedAt,
-        appliedCount: commands.length,
+        appliedCount: args.commands.length,
         summary: summarizeDocument(saved.document)
       });
     }

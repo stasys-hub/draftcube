@@ -4,7 +4,7 @@ import path from 'node:path';
 import { createEmptyDiagram, STARTER_TEMPLATES } from '@draftcube/core';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { LocalDirectoryBackend } from '../backend.js';
 import { createDraftcubeMcpServer } from '../server.js';
 
@@ -43,10 +43,10 @@ describe('Draftcube MCP Server end-to-end', () => {
     await fs.rm(tempDir, { recursive: true, force: true });
   });
 
-  it('registers all 20 expected tools, 4 resources, and 2 prompts', async () => {
+  it('registers all 21 expected tools, 4 resources, and 2 prompts', async () => {
     const { tools } = await client.listTools();
     const toolNames = tools.map((tool) => tool.name).sort();
-    expect(toolNames).toHaveLength(20);
+    expect(toolNames).toHaveLength(21);
     expect(toolNames).toEqual([
       'apply_template',
       'auto_layout',
@@ -54,6 +54,7 @@ describe('Draftcube MCP Server end-to-end', () => {
       'connect_nodes',
       'create_diagram',
       'delete_diagram',
+      'export_png',
       'export_svg',
       'get_diagram',
       'import_infrastructure',
@@ -1327,5 +1328,179 @@ spec:
       category: 'tunnel',
       speed: '2.5G'
     });
+  });
+
+  it('standardizes diagramId across tools, exposes built-in colors in icons://catalog, and supports semantic placement & parity in batch_commands', async () => {
+    const catalogRes = await client.readResource({ uri: 'icons://catalog' });
+    const catalogJson = JSON.parse(
+      catalogRes.contents[0] && 'text' in catalogRes.contents[0]
+        ? catalogRes.contents[0].text
+        : '{}'
+    ) as { colors?: Array<{ id: string; value: string }> };
+    expect(catalogJson.colors?.map((c) => c.id)).toEqual([
+      'blue',
+      'indigo',
+      'emerald',
+      'amber',
+      'rose',
+      'slate'
+    ]);
+
+    // create_diagram & get_diagram accept diagramId
+    const created = parseToolJson<{ id: string; revision: number }>(
+      await client.callTool({
+        name: 'create_diagram',
+        arguments: { diagramId: 'ergonomics-doc', title: 'Ergonomics Test' }
+      })
+    );
+    expect(created.id).toBe('ergonomics-doc');
+
+    // batch_commands supports zoneId, relativeTo, linkedViewId, animated, and parentViewId
+    const batch = parseToolJson<{ id: string; appliedCount: number }>(
+      await client.callTool({
+        name: 'batch_commands',
+        arguments: {
+          diagramId: 'ergonomics-doc',
+          commands: [
+            {
+              type: 'upsertView',
+              id: 'detail',
+              name: 'Detail View',
+              parentViewId: 'main'
+            },
+            {
+              type: 'upsertZone',
+              id: 'app-zone',
+              from: { x: 0, y: 0 },
+              to: { x: 6, y: 6 },
+              color: 'indigo',
+              label: 'App Tier',
+              linkedViewId: 'detail'
+            },
+            {
+              type: 'upsertNode',
+              id: 'api',
+              name: 'API',
+              icon: 'core:gateway',
+              zoneId: 'app-zone',
+              linkedViewId: 'detail'
+            },
+            {
+              type: 'upsertNode',
+              id: 'db',
+              name: 'DB',
+              icon: 'core:database',
+              relativeTo: { nodeId: 'api', direction: 'east', gap: 2 }
+            },
+            {
+              type: 'connectNodes',
+              id: 'c-api-db',
+              sourceItemId: 'api',
+              targetItemId: 'db',
+              color: 'emerald',
+              animated: true
+            }
+          ]
+        }
+      })
+    );
+    expect(batch.appliedCount).toBe(5);
+
+    const fetched = parseToolJson<{
+      id: string;
+      document: {
+        views: Array<{
+          id: string;
+          parentViewId?: string;
+          zones: Array<{ id: string; linkedViewId?: string }>;
+          items: Array<{ id: string; tile: { x: number; y: number }; linkedViewId?: string }>;
+          connectors: Array<{ id: string; animated?: boolean }>;
+        }>;
+      };
+    }>(await client.callTool({ name: 'get_diagram', arguments: { diagramId: 'ergonomics-doc' } }));
+
+    expect(fetched.id).toBe('ergonomics-doc');
+    const mainView = fetched.document.views.find((v) => v.id === 'main');
+    const detailView = fetched.document.views.find((v) => v.id === 'detail');
+    expect(detailView?.parentViewId).toBe('main');
+    expect(mainView?.zones[0]?.linkedViewId).toBe('detail');
+    const apiNode = mainView?.items.find((n) => n.id === 'api');
+    const dbNode = mainView?.items.find((n) => n.id === 'db');
+    expect(apiNode?.linkedViewId).toBe('detail');
+    expect(dbNode?.tile.x).toBeGreaterThan(apiNode?.tile.x ?? -1);
+    expect(mainView?.connectors[0]?.animated).toBe(true);
+
+    // delete_diagram accepts diagramId
+    const deleted = parseToolJson<{ id: string; deleted: boolean }>(
+      await client.callTool({
+        name: 'delete_diagram',
+        arguments: { diagramId: 'ergonomics-doc' }
+      })
+    );
+    expect(deleted).toEqual({ id: 'ergonomics-doc', deleted: true });
+  });
+
+  it('returns an actionable error from export_png when optional sharp is unavailable, and returns an MCP image block when a renderer is configured', async () => {
+    await client.callTool({
+      name: 'create_diagram',
+      arguments: { diagramId: 'png-doc', title: 'PNG Test' }
+    });
+
+    // Default test environment does not install optional `sharp`
+    const missingSharpRes = await client.callTool({
+      name: 'export_png',
+      arguments: { diagramId: 'png-doc' }
+    });
+    expect(missingSharpRes.isError).toBe(true);
+    const missingText =
+      Array.isArray(missingSharpRes.content) &&
+      missingSharpRes.content[0] &&
+      'text' in missingSharpRes.content[0]
+        ? missingSharpRes.content[0].text
+        : '';
+    expect(missingText).toContain('sharp');
+    expect(missingText).toContain('export_svg');
+
+    // With an injected PNG renderer, export_png returns an MCP image content block + metadata
+    const fakePng = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
+    const renderSpy = vi.fn(async (svg: string, opts: { scale: number; maxDimension: number }) => {
+      expect(svg).toContain('<svg');
+      expect(opts).toEqual({ scale: 2, maxDimension: 1024 });
+      return { data: fakePng, width: 800, height: 600 };
+    });
+
+    const pngServer = createDraftcubeMcpServer({
+      backend,
+      renderSvgToPng: renderSpy
+    });
+    const pngClient = new Client({ name: 'test-png-client', version: '0.1.0' });
+    const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair();
+    await pngServer.connect(serverTransport);
+    await pngClient.connect(clientTransport);
+
+    try {
+      const pngRes = await pngClient.callTool({
+        name: 'export_png',
+        arguments: { diagramId: 'png-doc', scale: 2, maxDimension: 1024, theme: 'dark' }
+      });
+      expect(pngRes.isError).toBeFalsy();
+      expect(renderSpy).toHaveBeenCalledTimes(1);
+      const blocks = Array.isArray(pngRes.content) ? pngRes.content : [];
+      expect(blocks[0]).toEqual({
+        type: 'image',
+        mimeType: 'image/png',
+        data: fakePng.toString('base64')
+      });
+      const metaText = blocks[1] && 'text' in blocks[1] ? blocks[1].text : '{}';
+      expect(JSON.parse(metaText)).toEqual({
+        id: 'png-doc',
+        width: 800,
+        height: 600,
+        bytes: fakePng.byteLength
+      });
+    } finally {
+      await pngClient.close();
+      await pngServer.close();
+    }
   });
 });

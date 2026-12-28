@@ -15,6 +15,12 @@ export {
   type McpHttpHandler
 } from './httpHandler.js';
 export {
+  type PngRenderOptions,
+  type PngRenderResult,
+  renderSvgToPngWithSharp,
+  type SvgToPngRenderer
+} from './pngRenderer.js';
+export {
   type CreateDraftcubeMcpServerOptions,
   createDraftcubeMcpServer
 } from './server.js';

@@ -2,8 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { loadServerConfig, normalizeBasePath } from '../config.js';
 
 describe('loadServerConfig', () => {
-  it('applies secure defaults when env is empty', () => {
-    const config = loadServerConfig({});
+  it('applies secure defaults when env is empty and no sibling static build is detected', () => {
+    const config = loadServerConfig({}, { detectStaticDir: () => undefined });
     expect(config).toEqual({
       port: 3000,
       host: '0.0.0.0',
@@ -13,6 +13,17 @@ describe('loadServerConfig', () => {
       basePath: '',
       logLevel: 'info'
     });
+  });
+
+  it('auto-detects staticDir when STATIC_DIR is unset and allows disabling via STATIC_DIR=none', () => {
+    const autoDetected = loadServerConfig({}, { detectStaticDir: () => '/monorepo/app/build' });
+    expect(autoDetected.staticDir).toBe('/monorepo/app/build');
+
+    const disabled = loadServerConfig(
+      { STATIC_DIR: 'none' },
+      { detectStaticDir: () => '/monorepo/app/build' }
+    );
+    expect(disabled.staticDir).toBeUndefined();
   });
 
   it('parses optional fields, CORS list, basePath normalization, and custom limits', () => {

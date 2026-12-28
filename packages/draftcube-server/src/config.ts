@@ -1,3 +1,6 @@
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { z } from 'zod';
 
 /** Supported structured log verbosity levels. */
@@ -65,14 +68,39 @@ const parseCorsOrigins = (rawOrigins: string | undefined): string[] => {
     .filter((origin) => origin.length > 0);
 };
 
+const DEFAULT_MONOREPO_STATIC_DIR = path.resolve(
+  path.dirname(fileURLToPath(import.meta.url)),
+  '../../draftcube-app/build'
+);
+
+/**
+ * Returns the sibling monorepo `draftcube-app/build` directory when it exists and
+ * contains a built `index.html`, or `undefined` otherwise.
+ */
+export const detectDefaultStaticDir = (): string | undefined => {
+  const indexPath = path.join(DEFAULT_MONOREPO_STATIC_DIR, 'index.html');
+  return fs.existsSync(indexPath) ? DEFAULT_MONOREPO_STATIC_DIR : undefined;
+};
+
+export interface LoadServerConfigOptions {
+  /** Override sibling `draftcube-app/build` auto-detection (primarily for deterministic tests). */
+  detectStaticDir?: () => string | undefined;
+}
+
 /**
  * Loads and validates server configuration from environment variables.
+ * When `STATIC_DIR` is unset, automatically detects a built sibling `draftcube-app/build`
+ * directory if present (set `STATIC_DIR=none` to disable auto-detection).
  *
  * @param env - Environment variable map (defaults to `process.env`).
+ * @param options - Optional overrides for static directory auto-detection.
  * @returns Validated `ServerConfig` object.
  * @throws {Error} When any environment variable fails schema validation.
  */
-export const loadServerConfig = (env: NodeJS.ProcessEnv = process.env): ServerConfig => {
+export const loadServerConfig = (
+  env: NodeJS.ProcessEnv = process.env,
+  options: LoadServerConfigOptions = {}
+): ServerConfig => {
   const normalizedInput: Record<string, string | undefined> = {
     PORT: env.PORT === '' ? undefined : env.PORT,
     HOST: env.HOST === '' ? undefined : env.HOST,
@@ -86,12 +114,19 @@ export const loadServerConfig = (env: NodeJS.ProcessEnv = process.env): ServerCo
   };
 
   const parsed = envSchema.parse(normalizedInput);
+  const rawStaticDir = parsed.STATIC_DIR;
+  const staticDirDisabled =
+    rawStaticDir !== undefined &&
+    (rawStaticDir.toLowerCase() === 'none' || rawStaticDir.toLowerCase() === 'false');
+  const resolvedStaticDir = staticDirDisabled
+    ? undefined
+    : (rawStaticDir ?? (options.detectStaticDir ?? detectDefaultStaticDir)());
 
   return {
     port: parsed.PORT,
     host: parsed.HOST,
     dataDir: parsed.DATA_DIR,
-    ...(parsed.STATIC_DIR ? { staticDir: parsed.STATIC_DIR } : {}),
+    ...(resolvedStaticDir ? { staticDir: resolvedStaticDir } : {}),
     ...(parsed.AUTH_TOKEN ? { authToken: parsed.AUTH_TOKEN } : {}),
     corsOrigins: parseCorsOrigins(parsed.CORS_ORIGINS),
     maxBodyBytes: parsed.MAX_BODY_BYTES,
