@@ -182,6 +182,18 @@ describe('Wave 3 UI Shell', () => {
       expect(screen.getByRole('button', { name: 'Workspace menu' })).toBeInTheDocument();
     });
 
+    it('exposes the project GitHub link in the workspace menu', async () => {
+      render(<WorkspacePanel />);
+
+      const menuTrigger = screen.getByRole('button', { name: 'Workspace menu' });
+      fireEvent.pointerDown(menuTrigger, { button: 0, ctrlKey: false });
+
+      const githubItem = await screen.findByRole('menuitem', { name: 'GitHub' });
+      expect(githubItem).toHaveAttribute('href', 'https://github.com/stasys-hub/draftcube');
+      expect(githubItem).toHaveAttribute('target', '_blank');
+      expect(githubItem).toHaveAttribute('rel', 'noopener noreferrer');
+    });
+
     it('renders task-focused WorkspaceModals when activeModal is set', () => {
       useEditorStore.setState({ activeModal: 'settings' });
       render(<WorkspaceModals />);
