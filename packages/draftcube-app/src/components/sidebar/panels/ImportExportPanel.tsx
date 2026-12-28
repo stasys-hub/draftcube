@@ -1,8 +1,10 @@
 import {
   detectInfraFormat,
+  type EncodedSnapshotResult,
   type InfraFormat,
   type InfraImportResult,
-  importInfrastructure
+  importInfrastructure,
+  SOFT_URL_WARNING_CHARS
 } from '@draftcube/core';
 import {
   AlertTriangle,
@@ -15,6 +17,7 @@ import {
   FileJson,
   FolderPlus,
   Layers,
+  Link2,
   Upload,
   X
 } from 'lucide-react';
@@ -36,6 +39,7 @@ import {
   exportDiagramPngFile,
   exportDiagramSvgFile
 } from '@/services/exportService';
+import { buildShareUrl, copyShareLinkToClipboard } from '@/services/shareService';
 import { useEditorStore } from '@/store/editorStore';
 
 const COPIED_RESET_DELAY_MS = 2000;
@@ -73,8 +77,15 @@ export const ImportExportPanel = ({ onComplete }: ImportExportPanelProps = {}) =
   const [jsonInput, setJsonInput] = useState('');
   const [exportingPng, setExportingPng] = useState(false);
   const [copyingPng, setCopyingPng] = useState(false);
-  const [copiedKind, setCopiedKind] = useState<'svg' | 'png' | null>(null);
+  const [copiedKind, setCopiedKind] = useState<'svg' | 'png' | 'link' | null>(null);
   const [copyError, setCopyError] = useState<string | null>(null);
+  const [stripCustomIcons, setStripCustomIcons] = useState(false);
+  const [sharePreview, setSharePreview] = useState<{
+    urlLength: number;
+    encoded: EncodedSnapshotResult;
+  } | null>(null);
+  const [shareError, setShareError] = useState<string | null>(null);
+  const [copyingLink, setCopyingLink] = useState(false);
   const [feedback, setFeedback] = useState<{ type: 'success' | 'error'; message: string } | null>(
     null
   );
@@ -102,7 +113,7 @@ export const ImportExportPanel = ({ onComplete }: ImportExportPanelProps = {}) =
     };
   }, []);
 
-  const scheduleCopiedReset = (kind: 'svg' | 'png') => {
+  const scheduleCopiedReset = (kind: 'svg' | 'png' | 'link') => {
     if (copyTimerRef.current !== null) {
       clearTimeout(copyTimerRef.current);
     }
@@ -111,6 +122,47 @@ export const ImportExportPanel = ({ onComplete }: ImportExportPanelProps = {}) =
       copyTimerRef.current = null;
       setCopiedKind(null);
     }, COPIED_RESET_DELAY_MS);
+  };
+
+  const hasCustomIcons = document.customIcons.length > 0;
+
+  useEffect(() => {
+    let cancelled = false;
+    setShareError(null);
+    void buildShareUrl(document, { stripCustomIcons })
+      .then((res) => {
+        if (!cancelled) {
+          setSharePreview({ urlLength: res.url.length, encoded: res.encoded });
+        }
+      })
+      .catch((error) => {
+        if (!cancelled) {
+          setSharePreview(null);
+          setShareError(
+            error instanceof Error ? error.message : 'Unable to encode shareable link.'
+          );
+        }
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [document, stripCustomIcons]);
+
+  const handleCopyShareLink = async () => {
+    setShareError(null);
+    setCopyingLink(true);
+    try {
+      const res = await copyShareLinkToClipboard(document, { stripCustomIcons });
+      setSharePreview({ urlLength: res.url.length, encoded: res.encoded });
+      scheduleCopiedReset('link');
+    } catch (error) {
+      setCopiedKind(null);
+      setShareError(
+        error instanceof Error ? error.message : 'Failed to copy share link to clipboard.'
+      );
+    } finally {
+      setCopyingLink(false);
+    }
   };
 
   const baseExportOptions = {
@@ -330,6 +382,81 @@ export const ImportExportPanel = ({ onComplete }: ImportExportPanelProps = {}) =
 
       {activeTab === 'diagram' ? (
         <div key="diagram" className="draftcube-tab-enter flex flex-col gap-3">
+          <div className="flex flex-col gap-2">
+            <div className="flex items-center justify-between gap-2">
+              <SectionLabel>Share Link</SectionLabel>
+              {sharePreview && (
+                <Badge
+                  variant={sharePreview.encoded.exceedsSoftLimit ? 'danger' : 'neutral'}
+                  className="font-mono text-[10px]"
+                >
+                  {sharePreview.urlLength.toLocaleString()} chars
+                </Badge>
+              )}
+            </div>
+
+            {hasCustomIcons && (
+              <div className="flex items-center justify-between gap-2 rounded-xl border border-[var(--border-subtle)] bg-[var(--surface-subtle)] px-2.5 py-2">
+                <div className="min-w-0">
+                  <p className="text-xs font-medium text-[var(--text-primary)]">
+                    Exclude custom icons
+                  </p>
+                  <p className="text-[10px] text-[var(--text-muted)]">
+                    Reduces link size by replacing custom icons with core defaults.
+                  </p>
+                </div>
+                <Switch
+                  checked={stripCustomIcons}
+                  onCheckedChange={setStripCustomIcons}
+                  ariaLabel="Exclude custom icons from share link"
+                />
+              </div>
+            )}
+
+            <Button
+              variant="secondary"
+              size="sm"
+              className="justify-center"
+              disabled={copyingLink || Boolean(shareError)}
+              onClick={() => void handleCopyShareLink()}
+            >
+              {copiedKind === 'link' ? (
+                <>
+                  <Check className="h-3.5 w-3.5 text-emerald-400" />
+                  Copied Share Link
+                </>
+              ) : (
+                <>
+                  <Link2 className="h-3.5 w-3.5 text-[var(--accent)]" />
+                  {copyingLink ? 'Encoding Link...' : 'Copy Share Link'}
+                </>
+              )}
+            </Button>
+
+            {sharePreview?.encoded.exceedsSoftLimit && !shareError && (
+              <p className="flex items-start gap-1.5 text-[11px] text-amber-400">
+                <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+                <span>
+                  Link exceeds {SOFT_URL_WARNING_CHARS.toLocaleString()} characters; some chat apps
+                  may truncate very long URLs.
+                </span>
+              </p>
+            )}
+
+            {shareError && (
+              <p role="alert" className="text-[11px] text-rose-400">
+                {shareError}
+              </p>
+            )}
+
+            <p className="text-[10px] leading-relaxed text-[var(--text-muted)]">
+              Diagram data is compressed into the URL fragment and never uploaded to a server.
+              Anyone with the link can view it.
+            </p>
+          </div>
+
+          <Separator />
+
           <div className="flex flex-col gap-1.5">
             <SectionLabel>Quick Copy</SectionLabel>
             <div className="grid grid-cols-2 gap-1.5">

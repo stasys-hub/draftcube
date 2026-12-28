@@ -174,6 +174,8 @@ export interface EditorStoreState {
   /** Epoch timestamp (ms) of the most recent explicit save, used for subtle save confirmation feedback. */
   lastSavedAt: number | null;
   remoteNotice: RemoteDiagramNotice | null;
+  /** True when viewing a stateless `#s=v1...` URL snapshot isolated from workspace persistence (ADR-0010). */
+  sharedSnapshotMode: boolean;
 
   // Document command & history actions
   executeCommand: (command: DiagramCommand) => void;
@@ -234,6 +236,13 @@ export interface EditorStoreState {
   reorderSelection: (position: 'front' | 'back') => void;
   /** Returns the nearest collision-free tile to `tile` on the active view. */
   findFreeTileNear: (tile: Coords) => Coords;
+
+  /** Hydrates a sanitized shared URL snapshot in isolated preview mode (no auto-save / no WebSocket sync). */
+  loadSharedSnapshot: (document: DiagramDocument) => void;
+  /** Saves the active shared snapshot as a brand-new copy in the workspace and exits snapshot mode. */
+  saveSharedSnapshotCopy: () => Promise<void>;
+  /** Dismisses the active shared snapshot, clears the URL hash, and restores the workspace diagram. */
+  dismissSharedSnapshot: () => Promise<void>;
 
   // Multi-view & hierarchical drill-down actions (ADR-0013)
   /** Switches the active view if `viewId` exists in the document, clearing selection and hover state. */

@@ -1446,20 +1446,38 @@ spec:
       arguments: { diagramId: 'png-doc', title: 'PNG Test' }
     });
 
-    // Default test environment does not install optional `sharp`
-    const missingSharpRes = await client.callTool({
-      name: 'export_png',
-      arguments: { diagramId: 'png-doc' }
+    // Verify missing-renderer error surfaces cleanly as an MCP error regardless of whether sharp is installed locally
+    const missingServer = createDraftcubeMcpServer({
+      backend,
+      renderSvgToPng: async () => {
+        throw new Error(
+          'PNG export requires the optional "sharp" dependency. Install it with "npm install --no-save sharp" (or build Docker with "--build-arg ENABLE_PNG_EXPORT=true"), or use "export_svg" instead.'
+        );
+      }
     });
-    expect(missingSharpRes.isError).toBe(true);
-    const missingText =
-      Array.isArray(missingSharpRes.content) &&
-      missingSharpRes.content[0] &&
-      'text' in missingSharpRes.content[0]
-        ? missingSharpRes.content[0].text
-        : '';
-    expect(missingText).toContain('sharp');
-    expect(missingText).toContain('export_svg');
+    const missingClient = new Client({ name: 'test-missing-png-client', version: '0.1.0' });
+    const [missingClientTransport, missingServerTransport] = InMemoryTransport.createLinkedPair();
+    await missingServer.connect(missingServerTransport);
+    await missingClient.connect(missingClientTransport);
+
+    try {
+      const missingSharpRes = await missingClient.callTool({
+        name: 'export_png',
+        arguments: { diagramId: 'png-doc' }
+      });
+      expect(missingSharpRes.isError).toBe(true);
+      const missingText =
+        Array.isArray(missingSharpRes.content) &&
+        missingSharpRes.content[0] &&
+        'text' in missingSharpRes.content[0]
+          ? missingSharpRes.content[0].text
+          : '';
+      expect(missingText).toContain('sharp');
+      expect(missingText).toContain('export_svg');
+    } finally {
+      await missingClient.close();
+      await missingServer.close();
+    }
 
     // With an injected PNG renderer, export_png returns an MCP image content block + metadata
     const fakePng = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);

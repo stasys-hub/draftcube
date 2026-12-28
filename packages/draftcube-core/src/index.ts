@@ -10,6 +10,7 @@ export * from './network.js';
 export * from './pathfinder.js';
 export * from './schema/diagram.js';
 export * from './schema/legacyAdapter.js';
+export * from './shareLink.js';
 export * from './svg.js';
 export * from './templates.js';
 export * from './validation.js';
